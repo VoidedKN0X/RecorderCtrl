@@ -4,6 +4,15 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.10.0 (2026-12-02)
+
+Built and checked by CI only: nothing in this release had been run on a phone when it was published.
+
+### Changed
+
+- **The Pulse ring on the main screen.** The recording time now sits inside a glowing ring that goes round once a minute, with the quality and bookmarks under it and the live levels below.
+- **The status bar follows the theme.** The strip behind the clock and icons now shows the app's soft accent glow over its background instead of plain black (or white), and lists scroll softly under it instead of stopping at a hard edge.
+
 ## v0.9.0 (2026-12-02)
 
 Built and checked by CI only: nothing in this release had been run on a phone when it was published.

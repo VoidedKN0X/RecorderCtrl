@@ -1,5 +1,6 @@
 package com.vknxworks.recorderctrl.ui.record
 
+import com.vknxworks.recorderctrl.ui.theme.PulseRingHero
 import android.app.Activity
 import android.view.WindowManager
 import android.widget.Toast
@@ -178,7 +179,10 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
         if (state.active && state.micFallback) {
             WarningCard(stringResource(R.string.mic_fallback, stringResource(settings.mic.label)), Icons.Outlined.MicOff)
         }
-        CtrlHeroCard(
+        // Pulse: the recording time inside one glowing ring that goes round once a minute.
+        val elapsed = state.elapsed(now)
+        PulseRingHero(
+            value = formatDuration(elapsed, tenths = true),
             label = stringResource(
                 when (state.status) {
                     Status.RECORDING -> R.string.status_recording
@@ -187,27 +191,14 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
                     Status.IDLE -> R.string.status_ready
                 },
             ),
-            meta = if (showQuality) {
-                stringResource(settings.quality.label) + (if (settings.stereo) " · " + stringResource(R.string.stereo_short) else "") +
-                    (if (settings.mic != com.vknxworks.recorderctrl.data.settings.Mic.AUTO) " · " + stringResource(settings.mic.label) else "")
+            fraction = (elapsed % 60_000L) / 60_000f,
+            line = if (showQuality) {
+                stringResource(settings.quality.label) + (if (settings.stereo) ", " + stringResource(R.string.stereo_short) else "") +
+                    (if (settings.mic != com.vknxworks.recorderctrl.data.settings.Mic.AUTO) ", " + stringResource(settings.mic.label) else "")
             } else null,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                formatDuration(state.elapsed(now), tenths = true),
-                style = CtrlType.Hero.copy(fontSize = 58.sp),
-                color = CtrlColors.Text,
-                maxLines = 1,
-            )
-            LiveLevels(Modifier.fillMaxWidth().height(64.dp))
-            if (state.bookmarks.isNotEmpty()) {
-                Text(
-                    pluralStringResource(R.plurals.bookmarks_count, state.bookmarks.size, state.bookmarks.size),
-                    style = CtrlType.Data,
-                    color = CtrlColors.Text,
-                )
-            }
-        }
+            sub = if (state.bookmarks.isNotEmpty()) pluralStringResource(R.plurals.bookmarks_count, state.bookmarks.size, state.bookmarks.size) else null,
+            below = { LiveLevels(Modifier.fillMaxWidth().height(64.dp)) },
+        )
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             when (state.status) {
