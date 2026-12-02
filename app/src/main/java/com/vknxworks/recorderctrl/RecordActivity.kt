@@ -47,7 +47,7 @@ class RecordActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CtrlWindow(this) {
-                Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent) {
+                Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground) {
                     val navController = rememberNavController()
                     val navigator = remember(navController) { CloseNavigator(navController) { cancel() } }
                     androidx.activity.compose.BackHandler { cancel() }
