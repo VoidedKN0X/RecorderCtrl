@@ -1,5 +1,6 @@
 package com.vknxworks.recorderctrl
 
+import com.vknxworks.recorderctrl.ui.theme.pulseBackground
 import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
@@ -46,7 +47,7 @@ class RecordActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CtrlWindow(this) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent) {
                     val navController = rememberNavController()
                     val navigator = remember(navController) { CloseNavigator(navController) { cancel() } }
                     androidx.activity.compose.BackHandler { cancel() }

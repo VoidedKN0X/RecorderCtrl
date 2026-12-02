@@ -1,5 +1,6 @@
 package com.vknxworks.recorderctrl.ui.nav
 
+import com.vknxworks.recorderctrl.ui.theme.pulseBackground
 import com.vknxworks.recorderctrl.ui.theme.PulseStatusBar
 import com.vknxworks.recorderctrl.ui.theme.pulseGlow
 import com.vknxworks.recorderctrl.ui.theme.LocalCtrlColors
@@ -76,7 +77,7 @@ import com.vknxworks.recorderctrl.ui.transcript.TranscriptScreen
 
 @Composable
 fun AppRoot() {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().pulseBackground(), color = androidx.compose.ui.graphics.Color.Transparent) {
         MainScaffold()
     }
 }
@@ -126,7 +127,7 @@ private fun MainScaffold() {
             if (maxWidth >= 600.dp) {
                 Row(Modifier.fillMaxSize()) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.background,
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         modifier = Modifier.fillMaxHeight().statusBarsPadding(),
                     ) {
                         Spacer(Modifier.weight(1f))
