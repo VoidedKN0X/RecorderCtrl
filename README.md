@@ -27,7 +27,7 @@ Part of the [Ctrl series](#the-ctrl-series) by VKNXWorks.
 - **Works with other apps:** apps that ask for a voice recording get it from RecorderCtrl, with access to that one file only
 - **App lock** with its own PIN and optional fingerprint unlock, and **Hide in screenshots** / **Hide in recent apps** (both off until you turn them on)
 - **English, Dutch, French and German**, following your phone's language
-- **Ctrl / Pulse look**, shared by every Ctrl app: dark and light, following your phone's dark theme setting, high contrast, one violet accent, Instrument Sans and JetBrains Mono; landscape, tablet and foldable layouts
+- **Ctrl / Pulse look**, shared by every Ctrl app: dark and light, following your phone's dark theme setting, high contrast, one accent colour per app (or your wallpaper's), your phone's own font and JetBrains Mono; landscape, tablet and foldable layouts
 
 ## Requirements
 
@@ -198,4 +198,4 @@ Native Android apps for self-hosted services and everyday tools, all with the sa
 RecorderCtrl is licensed under the [GNU General Public License v3.0](LICENSE). © VKNXWorks
 
 Speech to text uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and ggml, © The ggml authors, under the MIT licence ([app/src/main/cpp/whisper.cpp/LICENSE](app/src/main/cpp/whisper.cpp/LICENSE)); the app shows it under **Open-source parts** on the You page.
-, bundled in the app (nothing is downloaded): [Instrument Sans](https://github.com/Instrument/instrument-sans) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), both under the SIL Open Font License 1.1 ([FONT-LICENSE-InstrumentSans.txt](FONT-LICENSE-InstrumentSans.txt), [FONT-LICENSE-JetBrainsMono.txt](FONT-LICENSE-JetBrainsMono.txt)).
+Font, bundled in the app (nothing is downloaded): [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), under the SIL Open Font License 1.1 ([FONT-LICENSE-JetBrainsMono.txt](FONT-LICENSE-JetBrainsMono.txt)). Everything else uses your phone's own font.
