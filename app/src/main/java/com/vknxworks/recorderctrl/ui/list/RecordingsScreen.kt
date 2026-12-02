@@ -227,7 +227,7 @@ private fun RecordingCard(
 ) {
     val context = LocalContext.current
     Column(
-        modifier.fillMaxWidth().clip(CtrlShapes.Card).background(CtrlColors.Surface)
+        modifier.fillMaxWidth().clip(CtrlShapes.Card)
             .border(1.dp, if (expanded) CtrlColors.ControlOutline else CtrlColors.Outline, CtrlShapes.Card)
             .clickable(onClick = onToggleOpen).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -285,4 +285,7 @@
     <string name="lock_again_15m">Après 15 minutes d\'absence</string>
     <string name="lock_again_1h">Après 1 heure d\'absence</string>
     <string name="lock_again_restart">Uniquement au redémarrage de l\'application</string>
+    <string name="pulse_appearance">Apparence</string>
+    <string name="pulse_wallpaper">Couleur du fond d\'écran</string>
+    <string name="pulse_wallpaper_subtitle">Utiliser la couleur de votre fond d\'écran comme couleur d\'accent au lieu de celle de l\'app</string>
 </resources>

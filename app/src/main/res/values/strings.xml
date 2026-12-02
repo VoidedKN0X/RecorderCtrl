@@ -244,4 +244,7 @@
         <item quantity="one">%1$d recording</item>
         <item quantity="other">%1$d recordings</item>
     </plurals>
+    <string name="pulse_appearance">Appearance</string>
+    <string name="pulse_wallpaper">Colour from wallpaper</string>
+    <string name="pulse_wallpaper_subtitle">Use your wallpaper\'s colour as the accent instead of this app\'s own</string>
 </resources>

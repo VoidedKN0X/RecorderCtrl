@@ -196,7 +196,7 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
             Text(
                 formatDuration(state.elapsed(now), tenths = true),
                 style = CtrlType.Hero.copy(fontSize = 58.sp),
-                color = CtrlColors.OnAccent,
+                color = CtrlColors.Text,
                 maxLines = 1,
             )
             LiveLevels(Modifier.fillMaxWidth().height(64.dp))
@@ -204,7 +204,7 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
                 Text(
                     pluralStringResource(R.plurals.bookmarks_count, state.bookmarks.size, state.bookmarks.size),
                     style = CtrlType.Data,
-                    color = CtrlColors.OnAccent,
+                    color = CtrlColors.Text,
                 )
             }
         }
@@ -267,7 +267,7 @@ private fun LiveLevels(modifier: Modifier) {
 /** Loudness bars, newest on the right. */
 @Composable
 private fun Levels(levels: List<Float>, modifier: Modifier) {
-    val bar = CtrlColors.OnAccent
+    val bar = CtrlColors.Text
     Canvas(modifier) {
         val n = RecorderService.LEVELS
         val w = size.width / n

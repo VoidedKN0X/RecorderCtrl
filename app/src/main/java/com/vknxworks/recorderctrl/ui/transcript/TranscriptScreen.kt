@@ -231,7 +231,7 @@ fun startTranscribe(context: android.content.Context, r: Recording, open: () -> 
 fun RunningCard(progress: Float?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     Column(
-        modifier.fillMaxWidth().clip(CtrlShapes.Card).background(CtrlColors.Raised).padding(12.dp),
+        modifier.fillMaxWidth().clip(CtrlShapes.Card).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
