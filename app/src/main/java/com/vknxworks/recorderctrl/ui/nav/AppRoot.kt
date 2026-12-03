@@ -1,4 +1,5 @@
 package com.vknxworks.recorderctrl.ui.nav
+import com.vknxworks.recorderctrl.ui.theme.islandSource
 
 import com.vknxworks.recorderctrl.ui.theme.pulseBackground
 import com.vknxworks.recorderctrl.ui.theme.PulseStatusBar
@@ -184,7 +185,7 @@ private fun PhoneLayout(navController: NavHostController, showTabs: Boolean, sel
 @Composable
 private fun AppNavHost(navController: NavHostController) {
     val c = LocalContext.current.container
-    NavHost(navController, startDestination = RecordRoute) {
+    NavHost(navController, startDestination = RecordRoute, modifier = Modifier.islandSource()) {
         composable<RecordRoute> {
             RecordScreen(onSaved = { r ->
                 c.justSaved.value = r.id
