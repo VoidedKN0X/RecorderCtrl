@@ -248,7 +248,8 @@ private fun RecordingCard(
             Column(Modifier.weight(1f)) {
                 Text(r.name, style = MaterialTheme.typography.titleMedium, color = CtrlColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOf(whenText(context, r.createdAt), formatDuration(r.durationMs), sizeText(context, r.sizeBytes)).joinToString(" · "),
+                    // Easter egg: a recording of exactly 4:20 or 13:37 gets a wink.
+                    listOf(whenText(context, r.createdAt), formatDuration(r.durationMs) + if (r.durationMs / 1000 == 260L || r.durationMs / 1000 == 817L) " 😉" else "", sizeText(context, r.sizeBytes)).joinToString(" · "),
                     style = CtrlType.Data, color = CtrlColors.Muted, maxLines = 1,
                 )
             }
