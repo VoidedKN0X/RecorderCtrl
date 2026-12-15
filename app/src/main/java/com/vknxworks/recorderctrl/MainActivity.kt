@@ -24,11 +24,20 @@ import com.vknxworks.recorderctrl.ui.nav.AppRoot
 import com.vknxworks.recorderctrl.ui.theme.RecorderCtrlTheme
 
 class MainActivity : ComponentActivity() {
+    private val handledIntents = HandledIntents()
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        handledIntents.save(outState)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) take(intent)
+        if (handledIntents.shouldTake(savedInstanceState, intent)) {
+            handledIntents.taken(intent)
+            take(intent)
+        }
         // Hidden from screenshots until the saved settings say otherwise, and no frame drawn before they're in.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val firstFrame = FirstFrameGate(this)
@@ -37,6 +46,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handledIntents.taken(intent)
         setIntent(intent)
         take(intent)
     }
