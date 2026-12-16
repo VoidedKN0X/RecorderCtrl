@@ -1,5 +1,6 @@
 package com.vknxworks.recorderctrl.ui.record
 
+import androidx.compose.ui.text.style.TextOverflow
 import com.vknxworks.recorderctrl.ui.theme.PulseRingHero
 import android.app.Activity
 import android.view.WindowManager
@@ -293,7 +294,7 @@ private fun BigButton(label: String, icon: ImageVector, accent: Boolean, modifie
     ) {
         Icon(icon, null, Modifier.size(24.dp), tint = fg)
         Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

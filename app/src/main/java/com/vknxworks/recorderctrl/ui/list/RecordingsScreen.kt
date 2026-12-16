@@ -250,7 +250,7 @@ private fun RecordingCard(
                 Text(
                     // Easter egg: a recording of exactly 4:20 or 13:37 gets a wink.
                     listOf(whenText(context, r.createdAt), formatDuration(r.durationMs) + if (r.durationMs / 1000 == 260L || r.durationMs / 1000 == 817L) " 😉" else "", sizeText(context, r.sizeBytes)).joinToString(" · "),
-                    style = CtrlType.Data, color = CtrlColors.Muted, maxLines = 1,
+                    style = CtrlType.Data, color = CtrlColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (hasTranscript) {
