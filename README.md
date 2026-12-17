@@ -10,6 +10,15 @@ Part of the [Ctrl series](#the-ctrl-series) by VKNXWorks.
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/VoidedKN0X/RecorderCtrl"><img src=".github/assets/badge_obtainium.png" alt="Get it on Obtainium" height="80"></a> <a href="https://voidedkn0x.github.io/CtrlF-Droid/"><img src=".github/assets/badge_ctrlf-droid.png" alt="Get it from our F-Droid repo" height="80"></a>
 
+## Screenshots
+
+<p>
+<img src=".github/assets/screenshots/1-recordings.png" width="200" alt="Recordings">
+<img src=".github/assets/screenshots/2-player.png" width="200" alt="Player">
+<img src=".github/assets/screenshots/3-record.png" width="200" alt="Record">
+<img src=".github/assets/screenshots/4-recordings-light.png" width="200" alt="Recordings light">
+</p>
+
 ## Features
 
 - **Works fully offline.** RecorderCtrl doesn't have the internet permission and never goes online
