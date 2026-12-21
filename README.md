@@ -59,16 +59,6 @@ If the Obtainium button doesn't open the app, add `https://github.com/VoidedKN0X
 
 **Use it as your recorder:** apps that ask for a voice recording open RecorderCtrl; if another recorder app is installed, Android may ask which app to use the first time. RecorderCtrl works as a normal app on any Android 15+ ROM; it doesn't need to be built into the system.
 
-## Getting started
-
-- **Record:** tap Record, allow the microphone, then Pause or Stop and save. The bin discards the recording.
-- **Recordings:** tap a recording to open its player, then play, seek, change the speed, jump to a bookmark, share, save a copy, rename, trim or cut (the scissors), or delete it.
-- **Speech to text:** download a whisper.cpp model such as `ggml-base.bin` (Settings > Speech to text > **Where do I get a model?** opens the page), import it under **Import a model**, then open a recording and tap **Transcribe**. Bigger models (`ggml-small.bin`, `ggml-medium.bin`) are more accurate but slower and need more memory; quantised ones (`q5_1`, `q8_0`) are smaller and faster.
-- **Settings** (profile picture): quality, stereo, the microphone mode and which microphone, pause during calls, keeping the screen on, the speech-to-text model and language, transcribe while charging, and export and import.
-- **Transcribe while charging** needs a model and **Unrestricted** battery use for RecorderCtrl (App info > Battery), because Android only lets an app start the transcription in the background then. After the phone restarts, open RecorderCtrl once to set it up again.
-
-Settings and About are behind your profile picture at the top right of every tab.
-
 ## Is it safe to install?
 
 - **Open source.** All of RecorderCtrl's code is in this repo, under the GPL-3.0 licence. Anyone can read it.
@@ -102,6 +92,16 @@ Settings and About are behind your profile picture at the top right of every tab
 
 See [Privacy](#privacy) for what happens to your data.
 
+## Getting started
+
+- **Record:** tap Record, allow the microphone, then Pause or Stop and save. The bin discards the recording.
+- **Recordings:** tap a recording to open its player, then play, seek, change the speed, jump to a bookmark, share, save a copy, rename, trim or cut (the scissors), or delete it.
+- **Speech to text:** download a whisper.cpp model such as `ggml-base.bin` (Settings > Speech to text > **Where do I get a model?** opens the page), import it under **Import a model**, then open a recording and tap **Transcribe**. Bigger models (`ggml-small.bin`, `ggml-medium.bin`) are more accurate but slower and need more memory; quantised ones (`q5_1`, `q8_0`) are smaller and faster.
+- **Settings** (profile picture): quality, stereo, the microphone mode and which microphone, pause during calls, keeping the screen on, the speech-to-text model and language, transcribe while charging, and export and import.
+- **Transcribe while charging** needs a model and **Unrestricted** battery use for RecorderCtrl (App info > Battery), because Android only lets an app start the transcription in the background then. After the phone restarts, open RecorderCtrl once to set it up again.
+
+Settings and About are behind your profile picture at the top right of every tab.
+
 ## App lock
 
 Turn it on under **Settings > Privacy and security > App lock** (tap your profile picture at the top right, then **Settings**). It's off until you turn it on.
@@ -127,6 +127,10 @@ Turn it on under **Settings > Privacy and security > App lock** (tap your profil
 - Android backups don't include RecorderCtrl's recordings.
 - RecorderCtrl is left out of Android's cloud backup and its phone-to-phone transfer.
 - The Support, Report a bug, Source code and Licence links on the You page open in your browser, only when you tap them.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/RecorderCtrl/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
 
 ## How RecorderCtrl is made
 
