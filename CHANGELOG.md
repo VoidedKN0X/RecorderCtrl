@@ -6,7 +6,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ## v0.14.0 (2026-12-22)
 
-Checked on a phone before release: record, pause, bookmark, save, play, recording and playback in the background, and the update from the version before with its recordings kept.
+Seen on a phone with this version: recording, saving, playback, and recording and playback in the background. Pause, bookmarks, the name in the media controls and the update from the version before (recordings kept) were seen on a test build before the last changes to the recording page.
 
 ### Added
 - **Name in the media controls** (Settings › Privacy and security, off by default). Android's media controls and the lock screen say "Playing a recording"; with this on they show the recording's name instead. Not offered while the app lock is on, because those controls show on the lock screen. The same switch as in RecorderCtrl for Linux.
