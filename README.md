@@ -14,9 +14,9 @@ Part of the [Ctrl series](#the-ctrl-series) by VKNXWorks.
 
 <p>
 <img src=".github/assets/screenshots/1-recordings.png" width="200" alt="Recordings">
-<img src=".github/assets/screenshots/2-player.png" width="200" alt="Player">
-<img src=".github/assets/screenshots/3-record.png" width="200" alt="Record">
-<img src=".github/assets/screenshots/4-recordings-light.png" width="200" alt="Recordings light">
+<img src=".github/assets/screenshots/2-playback.png" width="200" alt="Playback">
+<img src=".github/assets/screenshots/3-trim.png" width="200" alt="Trim">
+<img src=".github/assets/screenshots/4-record.png" width="200" alt="Record">
 </p>
 
 ## Features
