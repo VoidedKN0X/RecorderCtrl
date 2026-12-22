@@ -1,5 +1,6 @@
 package com.vknxworks.recorderctrl.ui.settings
 
+import androidx.compose.material.icons.outlined.Audiotrack
 import com.vknxworks.recorderctrl.ui.theme.PulseAccent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
@@ -173,5 +174,19 @@ private fun PrivacyAndSecurityGroup(settings: AppSettings) {
             checked = settings.hideRecents,
             icon = Icons.Outlined.Layers,
         ) { on -> c.appScope.launch { c.settings.update { it.copy(hideRecents = on) } } }
+        // Not offered with the app lock on: Android's media controls show on the phone's lock screen.
+        if (!lockOn) {
+            GroupSwitch(
+                stringResource(R.string.name_in_controls),
+                stringResource(R.string.name_in_controls_sub),
+                checked = settings.nameInControls,
+                icon = Icons.Outlined.Audiotrack,
+            ) { on ->
+                c.appScope.launch {
+                    c.settings.update { it.copy(nameInControls = on) }
+                    com.vknxworks.recorderctrl.record.Player.refreshControls()
+                }
+            }
+        }
     }
 }

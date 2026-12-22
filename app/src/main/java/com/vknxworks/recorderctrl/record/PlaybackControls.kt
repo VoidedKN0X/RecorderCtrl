@@ -44,6 +44,13 @@ object PlaybackControls {
         }
     }
 
+    /**
+     * What Android's media controls call the loaded recording: its [name] only when "Name in the media
+     * controls" is on and the app lock is off (they show on the lock screen), otherwise [generic].
+     */
+    fun controlsTitle(name: String, generic: String, nameInControls: Boolean, lockEnabled: Boolean): String =
+        if (nameInControls && !lockEnabled && name.isNotBlank()) name else generic
+
     /** Shows (or updates) the controls for the loaded recording, or removes them when nothing is loaded. */
     fun publish(context: Context, st: PlayState, title: String) {
         val app = context.applicationContext
@@ -51,6 +58,8 @@ object PlaybackControls {
             clear(app)
             return
         }
+        val c = app.container
+        val publicTitle = controlsTitle(title, app.getString(R.string.play_notif_public), c.settings.settings.value.nameInControls, c.vault.enabled)
         val s = session ?: runCatching {
             MediaSession(app, "RecorderCtrl").apply {
                 setCallback(object : MediaSession.Callback() {
@@ -68,9 +77,10 @@ object PlaybackControls {
             s.setMetadata(
                 MediaMetadata.Builder()
                     // Android's media player on the lock screen (and apps with notification access) read the
-                    // session, not the notification's private/public versions: only the generic title goes here.
-                    // The recording's name stays in the notification's own (private) title.
-                    .putString(MediaMetadata.METADATA_KEY_TITLE, app.getString(R.string.play_notif_public))
+                    // session, not the notification's private/public versions: only the generic title goes here,
+                    // unless "Name in the media controls" was turned on (not offered with the app lock on).
+                    // The recording's name is always in the notification's own (private) title.
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, publicTitle)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, st.durationMs)
                     .build(),
             )
@@ -96,11 +106,11 @@ object PlaybackControls {
                     setShowBadge(false)
                 },
             )
-            nm.notify(NOTIFICATION_ID, notification(app, s, st, title))
+            nm.notify(NOTIFICATION_ID, notification(app, s, st, title, publicTitle))
         }
     }
 
-    private fun notification(app: Context, s: MediaSession, st: PlayState, title: String): Notification {
+    private fun notification(app: Context, s: MediaSession, st: PlayState, title: String, publicTitle: String): Notification {
         fun pi(action: String, req: Int) = PendingIntent.getBroadcast(
             app, req, Intent(app, PlaybackReceiver::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -110,10 +120,10 @@ object PlaybackControls {
             app, 10, Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SHOW_RECORDING).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        // On the lock screen only "Playing a recording" shows, not its name.
+        // On the lock screen only "Playing a recording" shows, not its name (unless you asked for the name).
         val public = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_play_play)
-            .setContentTitle(app.getString(R.string.play_notif_public))
+            .setContentTitle(publicTitle)
             .build()
         return Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_play_play)

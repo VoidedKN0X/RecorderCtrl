@@ -53,6 +53,8 @@
     <string name="ch_playback">Lecture</string>
     <string name="ch_playback_desc">S\'affiche lorsqu\'un enregistrement est chargé dans le lecteur, avec lecture, pause et 10 secondes en arrière ou en avant</string>
     <string name="play_notif_public">Lecture d\'un enregistrement</string>
+    <string name="name_in_controls">Nom dans les commandes multimédia</string>
+    <string name="name_in_controls_sub">Afficher le nom de l\'enregistrement dans les commandes multimédia du téléphone au lieu de « Lecture d\'un enregistrement ». Elles apparaissent aussi sur l\'écran de verrouillage.</string>
     <string name="play_notif_playing">Lecture en cours</string>
     <string name="play_notif_paused">En pause</string>
     <string name="play_back_10">10 secondes en arrière</string>

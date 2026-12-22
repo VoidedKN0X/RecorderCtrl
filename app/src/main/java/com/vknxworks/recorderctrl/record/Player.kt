@@ -9,6 +9,10 @@ import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
 import com.vknxworks.recorderctrl.data.Recording
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -33,11 +37,29 @@ object Player {
     private val _state = MutableStateFlow(PlayState())
     val state: StateFlow<PlayState> = _state
 
+    /** How often the position is read while a screen shows it. Android's own media controls count by themselves. */
+    const val TICK_MS = 250L
+
+    /**
+     * Reads the position for the screens that show it: four times a second, and only while one of them is on
+     * screen. With the app in the background or the screen off nothing ticks; playback carries on by itself.
+     */
     private val ticker = object : Runnable {
         override fun run() {
             val p = mp ?: return
+            if (_state.subscriptionCount.value == 0) return
             runCatching { _state.value = _state.value.copy(positionMs = p.currentPosition.toLong()) }
-            if (_state.value.playing) handler.postDelayed(this, 100)
+            if (_state.value.playing) handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    init {
+        // A screen started showing the player again: carry on reading the position.
+        MainScope().launch {
+            _state.subscriptionCount.map { it > 0 }.distinctUntilChanged().collect { watched ->
+                handler.removeCallbacks(ticker)
+                if (watched && _state.value.playing) handler.post(ticker)
+            }
         }
     }
 
@@ -114,6 +136,11 @@ object Player {
         val p = mp ?: return
         val now = runCatching { p.currentPosition.toLong() }.getOrDefault(_state.value.positionMs)
         seek((now + deltaMs).coerceIn(0, _state.value.durationMs))
+    }
+
+    /** "Name in the media controls" or the app lock changed: the controls of a loaded recording follow at once. */
+    fun refreshControls() {
+        if (_state.value.id != null) publish()
     }
 
     private fun publish() {

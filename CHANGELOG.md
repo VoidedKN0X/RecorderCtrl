@@ -4,6 +4,29 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.0 (2026-12-22)
+
+Checked on a phone before release: record, pause, bookmark, save, play, recording and playback in the background, and the update from the version before with its recordings kept.
+
+### Added
+- **Name in the media controls** (Settings › Privacy and security, off by default). Android's media controls and the lock screen say "Playing a recording"; with this on they show the recording's name instead. Not offered while the app lock is on, because those controls show on the lock screen. The same switch as in RecorderCtrl for Linux.
+- **Tap the tab you're on to go back to the top** of Record or Recordings (the side rail in landscape does the same).
+
+### Fixed
+- **Largest text sizes:** the names of settings are no longer cut after two lines.
+- **Stop and save** is no longer cut off in German and French or with large text: it gets a row of its own when the names don't fit side by side. The word under the running time no longer breaks in the middle either.
+- **Recording with the screen on used far more of the phone than it needed.** The running time, the ring and the loudness bars are now drawn in layers of their own: ten times a second only those few pixels are drawn again, not the whole page and the blurred tab bar with it. On an older phone: 9.2 seconds of processor time per 20 seconds of recording instead of 24, and about 10 drawn frames a second instead of 60.
+- **The recording clock kept ticking ten times a second with RecorderCtrl in the background** (another app in front while recording). It now only ticks while the page is on screen; the recording itself was never affected.
+- **Playback:** the position is read four times a second instead of ten, and only while a screen shows it. Android's own media controls count by themselves.
+- **Turning the phone** no longer starts the page you were on again.
+- **The selected tab's name** in the bottom bar could stay hidden after it hadn't fit once; it now shows whenever there is room.
+- **Side rail (landscape, tablets):** tab names keep a margin and end in an ellipsis instead of touching the edge.
+- Text fields ask the keyboard not to learn from what you type.
+
+### Behind the scenes
+- The blurred tab bar is drawn by RecorderCtrl's own code now (one library fewer in the app).
+- Releases are now signed with APK Signature Scheme v3 as well as v2 (same key: installs as an update). Every release build is checked for unexpected permissions, libraries with known vulnerabilities and logging, and the unit tests run before a release is built.
+
 ## v0.13.2 (2026-12-15)
 
 Checked on a phone with a debug build before this release was published: Back, the bottom bar, landscape, large text and Dutch. The fix for opening the app from a notification after Android closed it is covered by unit tests only, and the settings switch change is checked in code only.

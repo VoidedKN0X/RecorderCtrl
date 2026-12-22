@@ -53,6 +53,8 @@
     <string name="ch_playback">Wiedergabe</string>
     <string name="ch_playback_desc">Wird angezeigt, während eine Aufnahme im Player geladen ist, mit Abspielen, Pause und 10 Sekunden zurück oder vor</string>
     <string name="play_notif_public">Eine Aufnahme wird abgespielt</string>
+    <string name="name_in_controls">Name in der Mediensteuerung</string>
+    <string name="name_in_controls_sub">Den Namen der Aufnahme in der Mediensteuerung des Telefons zeigen statt „Eine Aufnahme wird abgespielt“. Sie erscheint auch auf dem Sperrbildschirm.</string>
     <string name="play_notif_playing">Wird abgespielt</string>
     <string name="play_notif_paused">Pausiert</string>
     <string name="play_back_10">10 Sekunden zurück</string>

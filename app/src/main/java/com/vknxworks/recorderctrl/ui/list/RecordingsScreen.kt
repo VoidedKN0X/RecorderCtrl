@@ -120,7 +120,9 @@ fun RecordingsScreen() {
     }
     val total = list.sumOf { it.durationMs }
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val rows = androidx.compose.foundation.lazy.rememberLazyListState()
+    com.vknxworks.recorderctrl.ui.nav.ScrollToTopOnReselect(com.vknxworks.recorderctrl.ui.nav.RecordingsRoute, rows)
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             TabTitle(
                 stringResource(R.string.tab_recordings),

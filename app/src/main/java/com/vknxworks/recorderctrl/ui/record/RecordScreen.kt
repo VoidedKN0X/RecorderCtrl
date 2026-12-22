@@ -1,5 +1,8 @@
 package com.vknxworks.recorderctrl.ui.record
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.style.TextOverflow
 import com.vknxworks.recorderctrl.ui.theme.PulseRingHero
 import android.app.Activity
@@ -90,7 +93,9 @@ import kotlinx.coroutines.withContext
 /** The Record tab. */
 @Composable
 fun RecordScreen(onSaved: (Recording) -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
+    val page = rememberScrollState()
+    com.vknxworks.recorderctrl.ui.nav.ScrollToTopOnReselect(com.vknxworks.recorderctrl.ui.nav.RecordRoute, page)
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(page)) {
         TabTitle(stringResource(R.string.tab_record))
         RecordPanel(onSaved)
         Spacer(Modifier.bottomClearance())
@@ -108,7 +113,6 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
     val settings by c.settings.settings.collectAsStateWithLifecycle()
     val state by RecorderService.state.collectAsStateWithLifecycle()
     val result by RecorderService.result.collectAsStateWithLifecycle()
-    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(0) }
     var micDenied by remember { mutableStateOf(false) }
@@ -118,13 +122,6 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
         value = withContext(Dispatchers.IO) { runCatching { c.recordings.dir.usableSpace < LOW_SPACE_BYTES }.getOrDefault(false) }
     }
 
-    LaunchedEffect(state.status) {
-        while (state.status == Status.RECORDING) {
-            now = android.os.SystemClock.elapsedRealtime()
-            delay(100)
-        }
-        now = android.os.SystemClock.elapsedRealtime()
-    }
     LaunchedEffect(result) {
         when (val r = result) {
             is SaveResult.Saved -> { RecorderService.result.value = null; onSaved(r.recording) }
@@ -180,10 +177,9 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
         if (state.active && state.micFallback) {
             WarningCard(stringResource(R.string.mic_fallback, stringResource(settings.mic.label)), Icons.Outlined.MicOff)
         }
-        // Pulse: the recording time inside one glowing ring that goes round once a minute.
-        val elapsed = state.elapsed(now)
-        PulseRingHero(
-            value = formatDuration(elapsed, tenths = true),
+        // Pulse: the recording time inside one glowing ring that goes round once a minute, and the loudness bars.
+        RecordHero(
+            state = state,
             label = stringResource(
                 when (state.status) {
                     Status.RECORDING -> R.string.status_recording
@@ -192,29 +188,43 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
                     Status.IDLE -> R.string.status_ready
                 },
             ),
-            fraction = (elapsed % 60_000L) / 60_000f,
             line = if (showQuality) {
                 stringResource(settings.quality.label) + (if (settings.stereo) ", " + stringResource(R.string.stereo_short) else "") +
                     (if (settings.mic != com.vknxworks.recorderctrl.data.settings.Mic.AUTO) ", " + stringResource(settings.mic.label) else "")
             } else null,
             sub = if (state.bookmarks.isNotEmpty()) pluralStringResource(R.plurals.bookmarks_count, state.bookmarks.size, state.bookmarks.size) else null,
-            below = { LiveLevels(Modifier.fillMaxWidth().height(64.dp)) },
         )
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            when (state.status) {
-                Status.IDLE -> BigButton(stringResource(R.string.record), Icons.Outlined.Mic, accent = true, Modifier.weight(1f)) { record() }
-                Status.RECORDING, Status.PAUSED -> {
-                    SquareAction(Icons.Outlined.Delete, stringResource(R.string.discard)) { confirmDiscard = true }
-                    if (state.status == Status.RECORDING) {
-                        BigButton(stringResource(R.string.pause), Icons.Outlined.Pause, accent = false, Modifier.weight(1f)) { RecorderService.send(context, RecorderService.ACTION_PAUSE) }
-                    } else {
-                        BigButton(stringResource(R.string.resume), Icons.Outlined.PlayArrow, accent = false, Modifier.weight(1f)) { RecorderService.send(context, RecorderService.ACTION_RESUME) }
-                    }
-                    BigButton(stringResource(R.string.stop_save), Icons.Outlined.Stop, accent = true, Modifier.weight(1f)) { RecorderService.send(context, RecorderService.ACTION_STOP) }
+        val stop: @Composable (Modifier) -> Unit = { m ->
+            BigButton(stringResource(R.string.stop_save), Icons.Outlined.Stop, accent = true, m) { RecorderService.send(context, RecorderService.ACTION_STOP) }
+        }
+        when (state.status) {
+            Status.IDLE -> BigButton(stringResource(R.string.record), Icons.Outlined.Mic, accent = true, Modifier.fillMaxWidth()) { record() }
+            Status.RECORDING, Status.PAUSED -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Three in a row when every name fits (icon, gap and margins: 48 dp); otherwise Stop gets a row of its own.
+                val measurer = rememberTextMeasurer()
+                val style = MaterialTheme.typography.titleMedium
+                val stopLabel = stringResource(R.string.stop_save)
+                val resumeLabel = stringResource(R.string.resume)
+                val room = (maxWidth - 64.dp - 24.dp) / 2 - 48.dp
+                val density = LocalDensity.current
+                val fits = remember(stopLabel, resumeLabel, room, style, density) {
+                    listOf(stopLabel, resumeLabel).all { with(density) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width.toDp() } <= room }
                 }
-                Status.SAVING -> BigButton(stringResource(R.string.status_saving), Icons.Outlined.Stop, accent = false, Modifier.weight(1f), enabled = false) {}
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SquareAction(Icons.Outlined.Delete, stringResource(R.string.discard)) { confirmDiscard = true }
+                        if (state.status == Status.RECORDING) {
+                            BigButton(stringResource(R.string.pause), Icons.Outlined.Pause, accent = false, Modifier.weight(1f)) { RecorderService.send(context, RecorderService.ACTION_PAUSE) }
+                        } else {
+                            BigButton(resumeLabel, Icons.Outlined.PlayArrow, accent = false, Modifier.weight(1f)) { RecorderService.send(context, RecorderService.ACTION_RESUME) }
+                        }
+                        if (fits) stop(Modifier.weight(1f))
+                    }
+                    if (!fits) stop(Modifier.fillMaxWidth())
+                }
             }
+            Status.SAVING -> BigButton(stringResource(R.string.status_saving), Icons.Outlined.Stop, accent = false, Modifier.fillMaxWidth(), enabled = false) {}
         }
         if (state.active) {
             // Mark this moment; the bookmarks are saved with the recording and listed with it to jump back to.
@@ -243,37 +253,6 @@ fun RecordPanel(onSaved: (Recording) -> Unit, showQuality: Boolean = true) {
                 RecorderService.send(context, RecorderService.ACTION_DISCARD)
             },
         )
-    }
-}
-
-/**
- * The waveform while recording. Watching the levels is what keeps the recorder's level meter running, and this
- * only watches while the screen is showing, so the meter rests with the screen off or in another app.
- */
-@Composable
-private fun LiveLevels(modifier: Modifier) {
-    val levels by RecorderService.levels.collectAsStateWithLifecycle()
-    Levels(levels, modifier)
-}
-
-/** Loudness bars, newest on the right. */
-@Composable
-private fun Levels(levels: List<Float>, modifier: Modifier) {
-    val bar = CtrlColors.Text
-    Canvas(modifier) {
-        val n = RecorderService.LEVELS
-        val w = size.width / n
-        val shown = levels.takeLast(n)
-        val offset = n - shown.size
-        shown.forEachIndexed { i, l ->
-            val h = (size.height * (0.06f + 0.94f * l)).coerceAtMost(size.height)
-            drawRoundRect(
-                color = bar.copy(alpha = 0.35f + 0.65f * l),
-                topLeft = Offset((offset + i) * w + w * 0.2f, (size.height - h) / 2),
-                size = Size(w * 0.6f, h),
-                cornerRadius = CornerRadius(w * 0.3f),
-            )
-        }
     }
 }
 

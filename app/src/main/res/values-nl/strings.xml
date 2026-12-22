@@ -58,6 +58,8 @@
     <string name="ch_playback">Afspelen</string>
     <string name="ch_playback_desc">Verschijnt terwijl een opname in de speler geladen is, met afspelen, pauzeren en 10 seconden terug of vooruit</string>
     <string name="play_notif_public">Een opname speelt af</string>
+    <string name="name_in_controls">Naam in de mediabediening</string>
+    <string name="name_in_controls_sub">Toon de naam van de opname in de mediabediening van de telefoon in plaats van \'Een opname speelt af\'. Die is ook op het vergrendelscherm te zien.</string>
     <string name="play_notif_playing">Speelt af</string>
     <string name="play_notif_paused">Gepauzeerd</string>
     <string name="play_back_10">10 seconden terug</string>

@@ -75,6 +75,11 @@ data class AppSettings(
     val pauseOnCall: Boolean = true,
     /** Transcribe recordings without a transcript by themselves while the phone is charging. */
     val autoTranscribe: Boolean = false,
+    /**
+     * Android's media controls (lock screen, quick settings) show the recording's name instead of "Playing a
+     * recording". Off by default, and never with the app lock on: those controls show on the lock screen.
+     */
+    val nameInControls: Boolean = false,
 )
 
 class SettingsRepository(private val context: Context, scope: CoroutineScope) {
@@ -90,6 +95,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val mic = stringPreferencesKey("mic")
         val pauseOnCall = booleanPreferencesKey("pause_on_call")
         val autoTranscribe = booleanPreferencesKey("auto_transcribe")
+        val nameInControls = booleanPreferencesKey("name_in_controls")
     }
 
     private val prefs: Flow<Preferences> = context.appDataStore.data.catch { e ->
@@ -129,6 +135,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         mic = enumOr(this[K.mic], Mic.AUTO),
         pauseOnCall = this[K.pauseOnCall] ?: true,
         autoTranscribe = this[K.autoTranscribe] ?: false,
+        nameInControls = this[K.nameInControls] ?: false,
     )
 
     /** Saves a change. If the phone's storage fails, the change is dropped instead of closing the app. */
@@ -147,6 +154,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
                 p[K.mic] = s.mic.name
                 p[K.pauseOnCall] = s.pauseOnCall
                 p[K.autoTranscribe] = s.autoTranscribe
+                p[K.nameInControls] = s.nameInControls
             }
         } catch (e: IOException) {
             // Nothing to do: the settings stay as they were.

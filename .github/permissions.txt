@@ -1,0 +1,10 @@
+# The permissions RecorderCtrl's release APK asks for (checked in CI by .github/scripts/check-permissions.sh).
+# A change here needs a line in the README's permissions section too.
+android.permission.FOREGROUND_SERVICE  # work that keeps running with a visible notification
+android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING  # the kind of foreground service the app runs (media processing)
+android.permission.FOREGROUND_SERVICE_MICROPHONE  # the kind of foreground service the app runs (microphone)
+android.permission.HIDE_OVERLAY_WINDOWS  # no floating windows of other apps over the lock and PIN screens
+android.permission.POST_NOTIFICATIONS  # showing the app's notifications
+android.permission.RECORD_AUDIO  # recording sound when you ask for it
+android.permission.USE_BIOMETRIC  # fingerprint unlock of the app lock
+android.permission.WAKE_LOCK  # finishing background work before the phone sleeps
