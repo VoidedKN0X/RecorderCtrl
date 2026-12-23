@@ -75,7 +75,7 @@ object RecordTick {
     const val DELAY_MS = 100L
 
     /** After this long without a touch the page goes on calmly: whole seconds, drawn twice a second. */
-    const val CALM_AFTER_MS = 30_000L
+    const val CALM_AFTER_MS = 10_000L
     const val CALM_DELAY_MS = 500L
 
     /** [touched]: the last touch, or when the page began to show the recording if that is later. */
@@ -175,7 +175,7 @@ private val GlowRoom = 28.dp
  * other pages; the difference is how it is drawn. The time, the ring and the bars change many times a second
  * while recording, so they read the clock only while drawing, inside layers of their own: nothing is laid out
  * again, the rest of the page isn't drawn again, and the blurred tab bar isn't blurred again for each tenth.
- * Nothing ticks while the app isn't on screen, and after half a minute without a touch the page draws only
+ * Nothing ticks while the app isn't on screen, and after ten seconds without a touch the page draws only
  * twice a second, without the tenths, until the next touch.
  */
 @Composable

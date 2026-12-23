@@ -22,9 +22,11 @@ class RecordTickTest {
     }
 
     @Test
-    fun calmAfterHalfAMinuteWithoutATouch() {
-        assertEquals(false, RecordTick.calm(now = 129_999, touched = 100_000))
-        assertEquals(true, RecordTick.calm(now = 130_000, touched = 100_000))
+    fun calmTenSecondsAfterTheLastTouch() {
+        assertEquals(false, RecordTick.calm(now = 109_999, touched = 100_000))
+        assertEquals(true, RecordTick.calm(now = 110_000, touched = 100_000))
+        // A touch ends it at once, and the ten seconds start again.
+        assertEquals(false, RecordTick.calm(now = 110_001, touched = 110_001))
         assertEquals(100L, RecordTick.wait(61_234, calm = false))
         assertEquals(266L, RecordTick.wait(61_234, calm = true))
         assertEquals(500L, RecordTick.wait(62_000, calm = true))

@@ -4,6 +4,13 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.3 (2026-12-23)
+
+Seen on a Galaxy S9 with this version's code and a made-up sound instead of the microphone: the calm page, back to tenths after a touch, and the update from 0.14.2 with the app lock on and its recording kept. Left alone while recording, the app took 8 to 10 % of one processor core between 10 and 40 seconds after the last touch, against 19 % in 0.14.2 (three measurements each). In the first ten seconds nothing changes.
+
+### Changed
+- **The Record page is calm sooner when you leave it open:** ten seconds after the last touch instead of half a minute. The time then shows whole seconds and the page is drawn twice a second. Touch the screen and it is back to tenths at once. The recording itself doesn't change.
+
 ## v0.14.2 (2026-12-23)
 
 Seen on a Galaxy S9 with the code of this version, dark, in English: the calm page after half a minute, pause, resume, a bookmark, going to another app and back, saving, playing a recording, and the update from 0.14.1 with its recording kept. Left alone, recording with the page open now takes about 8 % of one processor core, against 27 to 30 % before (three measurements each); in the first half minute it is as before.
