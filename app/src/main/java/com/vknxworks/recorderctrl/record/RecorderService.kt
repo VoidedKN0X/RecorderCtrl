@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import com.vknxworks.recorderctrl.BuildConfig
 import com.vknxworks.recorderctrl.MainActivity
 import com.vknxworks.recorderctrl.R
 import com.vknxworks.recorderctrl.container
@@ -151,7 +152,7 @@ class RecorderService : Service() {
         }
         val settings = container.settings.settings.value
         createdAt = System.currentTimeMillis()
-        val ext = when (settings.quality) {
+        val ext = if (BuildConfig.BUILD_TYPE != "release" && pretend) "wav" else when (settings.quality) {
             Quality.OPUS -> "ogg"
             Quality.LOSSLESS -> "wav"
             else -> "m4a"
@@ -161,7 +162,9 @@ class RecorderService : Service() {
         // A Bluetooth headset's microphone is only reachable as a communication device, with voice processing.
         val source = if (mic.bluetooth) MediaRecorder.AudioSource.VOICE_COMMUNICATION else audioSource(settings.source)
         val capture: Capture = try {
-            if (settings.quality == Quality.LOSSLESS) {
+            if (BuildConfig.BUILD_TYPE != "release" && pretend) {
+                PretendCapture(part)
+            } else if (settings.quality == Quality.LOSSLESS) {
                 WavCapture.start(part, source, 48_000, if (settings.stereo && !mic.bluetooth) 2 else 1, mic.device) { finish(save = true) }
             } else {
                 val r = MediaRecorder(this)
@@ -445,6 +448,9 @@ class RecorderService : Service() {
 
         /** Set by the Record page while nobody has touched it for a while. */
         @Volatile var calmMeter = false
+
+        /** For tests, never in a release: record a made-up sound instead of the microphone. */
+        @Volatile var pretend = false
 
         private val _levels = MutableStateFlow<List<Float>>(emptyList())
         /**
