@@ -33,6 +33,11 @@ import com.vknxworks.recorderctrl.ui.record.RecordPanel
  * recording to the app that asked with read access to that one file. The recording is also kept in RecorderCtrl.
  */
 class RecordActivity : ComponentActivity() {
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.vknxworks.recorderctrl.ui.record.Touches.note()
+    }
+
 
     /**
      * The file of a recording that was already running (started in RecorderCtrl itself) when this screen opened.

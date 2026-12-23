@@ -87,8 +87,10 @@ class RecorderService : Service() {
             val amp = r.maxAmplitude()
             // Log scale: quiet speech shows, shouting doesn't pin it.
             val level = if (amp <= 0) 0f else ((20 * log10(amp / 32767.0) + 60) / 60).toFloat().coerceIn(0f, 1f)
-            _levels.value = (_levels.value + level).takeLast(LEVELS)
-            handler.postDelayed(this, 50)
+            // Calmly: half as often, each reading (the loudest of its tenth of a second) shown as two bars.
+            val calm = calmMeter
+            _levels.value = (if (calm) _levels.value + level + level else _levels.value + level).takeLast(LEVELS)
+            handler.postDelayed(this, if (calm) 100 else 50)
         }
     }
 
@@ -440,6 +442,9 @@ class RecorderService : Service() {
 
         private val _state = MutableStateFlow(RecState())
         val state: StateFlow<RecState> = _state
+
+        /** Set by the Record page while nobody has touched it for a while. */
+        @Volatile var calmMeter = false
 
         private val _levels = MutableStateFlow<List<Float>>(emptyList())
         /**

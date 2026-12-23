@@ -22,6 +22,15 @@ class RecordTickTest {
     }
 
     @Test
+    fun calmAfterHalfAMinuteWithoutATouch() {
+        assertEquals(false, RecordTick.calm(now = 129_999, touched = 100_000))
+        assertEquals(true, RecordTick.calm(now = 130_000, touched = 100_000))
+        assertEquals(100L, RecordTick.wait(61_234, calm = false))
+        assertEquals(266L, RecordTick.wait(61_234, calm = true))
+        assertEquals(500L, RecordTick.wait(62_000, calm = true))
+    }
+
+    @Test
     fun nameInTheMediaControlsOnlyWhenAskedAndUnlocked() {
         val generic = "Playing a recording"
         assertEquals(generic, PlaybackControls.controlsTitle("Meeting", generic, nameInControls = false, lockEnabled = false))

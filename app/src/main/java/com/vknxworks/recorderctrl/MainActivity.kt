@@ -26,6 +26,11 @@ import com.vknxworks.recorderctrl.ui.theme.RecorderCtrlTheme
 class MainActivity : ComponentActivity() {
     private val handledIntents = HandledIntents()
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        com.vknxworks.recorderctrl.ui.record.Touches.note()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         handledIntents.save(outState)
