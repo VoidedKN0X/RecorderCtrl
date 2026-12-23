@@ -25,9 +25,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import android.os.SystemClock
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import android.view.View
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalDensity
+import android.view.ViewTreeObserver
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.node.requireView
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.TileMode
@@ -40,7 +45,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -53,6 +57,7 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,32 +78,35 @@ object IslandShapes {
  * The blur of the floating tab bar. The page ([islandSource]) is recorded once and drawn twice: on the screen, and
  * blurred behind the bar ([islandBar]).
  *
- * Blurring is the dearest thing these apps draw (5 to 9 ms a frame on a 2018 phone), so the bar blurs again only
- * when what lies behind it may have changed:
- *  - the page sits in its own layer, so something redrawing elsewhere on the screen doesn't record it again;
- *  - anything that redraws by itself many times a second goes in [islandTicking], which keeps its redraws to its
- *    own bounds: away from the bar they cost no blur at all;
- *  - a page that redraws by itself (nobody touching the screen) is recorded for the bar at most 4 times a second,
- *    and once more when it comes to rest, so a still screen always shows the true blur.
+ * Blurring is the dearest thing these apps draw (5 to 9 ms a frame on a 2018 phone), and Android blurs again in every
+ * frame in which anything on the page changed, also far away from the bar. That is right while you scroll, and costs
+ * nothing on a page at rest. But when a page redraws by itself (a running stopwatch, a countdown, an animation) the
+ * bar shows a still picture of the same blur instead:
+ *  - ticks of an [islandTicking] element away from the bar don't renew it;
+ *  - anything else renews it, 4 times a second at most;
+ *  - a touch, or the end of the redrawing, brings the live blur back.
  */
 object IslandHaze {
     internal var sources by mutableIntStateOf(0)
-    /** The page as it was last recorded for the bar, and where it sits in the window. */
+    /** The page as it was last recorded, and where it sits in the window. */
     internal var page: GraphicsLayer? by mutableStateOf(null)
     internal var pageOrigin by mutableStateOf(Offset.Zero)
+    private var touchedAt = 0L
+    /** Set while a frame is drawn: the page itself was drawn again; an [islandTicking] element away from the bar was. */
+    internal var pageDrew = false
+    internal var tickDrew = false
     /** The bar's bounds in the window, grown by the blur's reach: whatever lies in here shows through the bar. */
     internal var barReach: Rect = Rect.Zero
-    private var touchedAt = 0L
-    /** While a page redraws by itself, the bar's backdrop is renewed this often at most. */
-    const val RefreshMs = 250L
+    /** Called when a touch starts, so the bar goes back to blurring live. */
+    internal var onTouch: (() -> Unit)? = null
+    /** The still picture is renewed this often at most. */
+    internal const val RefreshMs = 250L
     /** After a touch the bar follows the page frame by frame for this long (a scroll and its fling). */
-    private const val TouchMs = 2000L
+    internal const val TouchMs = 3000L
     val BlurRadius = 44.dp
 
-    internal fun touched() { touchedAt = SystemClock.uptimeMillis() }
-    internal fun touching(now: Long) = now - touchedAt < TouchMs
-    /** Whether something with these window bounds shows through the bar. */
-    fun underBar(bounds: Rect): Boolean = !barReach.isEmpty && barReach.overlaps(bounds)
+    internal fun touched() { touchedAt = SystemClock.uptimeMillis(); onTouch?.invoke() }
+    internal fun sinceTouch() = SystemClock.uptimeMillis() - touchedAt
 }
 
 /** Marks the screen content as what the floating tab bar blurs. */
@@ -106,21 +114,26 @@ fun Modifier.islandSource(): Modifier = graphicsLayer { clip = true }.then(Islan
 
 /**
  * For anything that redraws by itself more than a few times a second (a running stopwatch, a countdown, a ring, a
- * live graph): its redraws stay inside its own bounds, so they don't make the tab bar blur again. Whatever it draws
- * outside its bounds (a glow, a shadow) is cut off. While it lies under the bar it does make the bar blur again:
- * [onUnderBar] says when, so it can tick slower there (4 times a second at most).
+ * live graph): it gets a layer of its own, so a tick doesn't draw the page again, and away from the tab bar its ticks
+ * don't make the bar blur again.
  */
-fun Modifier.islandTicking(onUnderBar: ((Boolean) -> Unit)? = null): Modifier {
-    // Two clipping layers, not one: a layer that changed and is drawn a second time (behind the bar) reports "everything
-    // changed" to its parent, and only a clipping parent of its own size keeps that from reaching the bar.
-    val layers = graphicsLayer { clip = true }.graphicsLayer { clip = true }
-    if (onUnderBar == null) return this.then(layers)
-    return composed {
-        val last = remember { booleanArrayOf(false) }
-        onGloballyPositioned {
-            val under = IslandHaze.underBar(it.boundsInWindow())
-            if (under != last[0]) { last[0] = under; onUnderBar(under) }
-        }.then(layers)
+fun Modifier.islandTicking(): Modifier = graphicsLayer().then(IslandTickElement)
+
+private object IslandTickElement : ModifierNodeElement<IslandTickNode>() {
+    override fun create() = IslandTickNode()
+    override fun update(node: IslandTickNode) {}
+    override fun hashCode() = 11
+    override fun equals(other: Any?) = other === this
+}
+
+private class IslandTickNode : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
+    private var bounds = Rect.Zero
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) { bounds = coordinates.boundsInWindow() }
+
+    override fun ContentDrawScope.draw() {
+        if (IslandHaze.barReach.overlaps(bounds)) IslandHaze.pageDrew = true else IslandHaze.tickDrew = true
+        drawContent()
     }
 }
 
@@ -134,14 +147,11 @@ private object IslandSourceElement : ModifierNodeElement<IslandSourceNode>() {
 private class IslandSourceNode : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode, PointerInputModifierNode, CompositionLocalConsumerModifierNode {
     private var context: GraphicsContext? = null
     private var layer: GraphicsLayer? = null
-    private var recordedAt = 0L
-    private var later: Job? = null
 
     override fun onAttach() { IslandHaze.sources++ }
 
     override fun onDetach() {
         IslandHaze.sources--
-        later?.cancel()
         layer?.let {
             if (IslandHaze.page === it) IslandHaze.page = null
             context?.releaseGraphicsLayer(it)
@@ -154,30 +164,18 @@ private class IslandSourceNode : Modifier.Node(), DrawModifierNode, GlobalPositi
         if (at != IslandHaze.pageOrigin) IslandHaze.pageOrigin = at
     }
 
-    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: androidx.compose.ui.unit.IntSize) {
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         if (pass == PointerEventPass.Initial) IslandHaze.touched()
     }
 
     override fun onCancelPointerInput() {}
 
     override fun ContentDrawScope.draw() {
-        val now = SystemClock.uptimeMillis()
-        if (now - recordedAt < IslandHaze.RefreshMs && !IslandHaze.touching(now) && layer != null) {
-            // The page redraws by itself faster than the bar needs to follow: straight to the screen, and the bar
-            // keeps what it has until the next refresh is due.
-            drawContent()
-            if (later?.isActive != true) {
-                val wait = recordedAt + IslandHaze.RefreshMs - now
-                later = coroutineScope.launch { delay(wait); invalidateDraw() }
-            }
-            return
-        }
-        later?.cancel()
         val graphics = context ?: currentValueOf(LocalGraphicsContext).also { context = it }
         val page = layer?.takeUnless { it.isReleased } ?: graphics.createGraphicsLayer().also { layer = it }
+        IslandHaze.pageDrew = true
         page.record { this@draw.drawContent() }
         drawLayer(page)
-        recordedAt = now
         if (IslandHaze.page !== page) IslandHaze.page = page
     }
 }
@@ -186,7 +184,7 @@ private data class IslandBarElement(val background: Color, val fill: Color, val 
     override fun create() = IslandBarNode(background, fill, radius)
     override fun update(node: IslandBarNode) {
         node.background = background; node.fill = fill; node.radius = radius
-        node.invalidateDraw()
+        node.goLive()
     }
 }
 
@@ -197,21 +195,109 @@ private class IslandBarNode(var background: Color, var fill: Color, var radius: 
     private var at = Offset.Zero
     private var blur: BlurEffect? = null
     private var blurPx = 0f
+    /** The still picture of the blur; null while the bar blurs live. */
+    private var still: ImageBitmap? = null
+    private var takenAt = 0L
+    private var work: Job? = null
+    /** The next frame is the one that shows a new picture: not a reason to take another. */
+    private var ownFrame = false
+    private var drawnSize = Size.Zero
+    private var area = Rect.Zero
+    /** When the last frames were drawn (newest first), the last one that was only a tick, and the last other one. */
+    private val frames = LongArray(4)
+    private var tickAt = 0L
+    private var changeAt = 0L
+    private var observed: View? = null
+    private var asked = false
+    // What a frame drew is known once it has been drawn: look right after it.
+    private val afterDraw = Runnable { asked = false; frameDrawn() }
+    private val onWindowDraw = ViewTreeObserver.OnDrawListener {
+        if (!asked) { asked = true; observed?.post(afterDraw) }
+    }
+    private val onTouch: () -> Unit = { goLive() }
+
+    override fun onAttach() {
+        IslandHaze.onTouch = onTouch
+        observed = requireView().also { it.viewTreeObserver.addOnDrawListener(onWindowDraw) }
+    }
 
     override fun onDetach() {
+        if (IslandHaze.onTouch === onTouch) IslandHaze.onTouch = null
+        // Another page's bar may have taken over already.
+        if (IslandHaze.barReach === area) IslandHaze.barReach = Rect.Zero
+        observed?.let { v ->
+            v.removeCallbacks(afterDraw)
+            v.viewTreeObserver.takeIf { it.isAlive }?.removeOnDrawListener(onWindowDraw)
+        }
+        observed = null; asked = false
+        work?.cancel(); work = null
+        still = null
         layer?.let { context?.releaseGraphicsLayer(it) }
         layer = null
-        IslandHaze.barReach = Rect.Zero
+    }
+
+    fun goLive() {
+        work?.cancel(); work = null
+        if (still == null) return
+        still = null
+        ownFrame = true
+        invalidateDraw()
+    }
+
+    private fun frameDrawn() {
+        val now = SystemClock.uptimeMillis()
+        val page = IslandHaze.pageDrew
+        val tickOnly = IslandHaze.tickDrew && !page
+        IslandHaze.pageDrew = false
+        IslandHaze.tickDrew = false
+        if (ownFrame) {
+            ownFrame = false
+            if (!page && !tickOnly) return
+        }
+        val ticking = now - tickAt < TICKING_MS
+        val changed = changeAt
+        if (tickOnly) tickAt = now else changeAt = now
+        frames.copyInto(frames, 1, 0, frames.size - 1)
+        frames[0] = now
+        if (IslandHaze.sinceTouch() < IslandHaze.TouchMs) return
+        if (still == null) {
+            // Blur live until something ticks away from the bar (and nothing changes under it), or the page redraws
+            // many times a second. A few changes a second are cheaper blurred live than as pictures.
+            if ((tickOnly && ticking && now - changeAt > QUIET_MS) || now - frames.last() < FAST_MS) renew(0L)
+            return
+        }
+        when {
+            // A tick away from the bar: nothing to see behind the bar. Look again now and then all the same.
+            tickOnly -> if (now - takenAt > IDLE_RENEW_MS) renew(0L)
+            // One change with nothing ticking, or only a few frames a second in all: live again.
+            (!ticking && now - changed > IslandHaze.RefreshMs) || now - frames.last() > SLOW_MS -> goLive()
+            else -> renew(takenAt + IslandHaze.RefreshMs - now)
+        }
+    }
+
+    /** Takes a new still picture after [wait] ms. */
+    private fun renew(wait: Long) {
+        if (work?.isActive == true) return
+        work = coroutineScope.launch {
+            if (wait > 0) delay(wait)
+            val backdrop = layer?.takeUnless { it.isReleased } ?: return@launch
+            if (backdrop.size.width <= 0 || backdrop.size.height <= 0 || IslandHaze.page?.isReleased != false) return@launch
+            // No picture (out of graphics memory): the bar stays with what it has.
+            still = runCatching { backdrop.toImageBitmap() }.getOrElse { if (it is CancellationException) throw it; null } ?: return@launch
+            takenAt = SystemClock.uptimeMillis()
+            ownFrame = true
+            invalidateDraw()
+        }
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
-        val bounds = coordinates.boundsInWindow()
-        IslandHaze.barReach = bounds.inflate(with(currentValueOf(androidx.compose.ui.platform.LocalDensity)) { radius.toPx() })
+        area = coordinates.boundsInWindow().inflate(with(currentValueOf(LocalDensity)) { radius.toPx() })
+        IslandHaze.barReach = area
         val now = coordinates.positionInWindow()
-        if (now != at) { at = now; invalidateDraw() }
+        if (now != at) { at = now; goLive(); invalidateDraw() }
     }
 
-    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: androidx.compose.ui.unit.IntSize) {
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
         // A tap on a tab may scroll the page (back to the top): the bar follows it frame by frame.
         if (pass == PointerEventPass.Initial) IslandHaze.touched()
     }
@@ -220,27 +306,44 @@ private class IslandBarNode(var background: Color, var fill: Color, var radius: 
 
     override fun ContentDrawScope.draw() {
         val page = IslandHaze.page?.takeUnless { it.isReleased }
+        val origin = IslandHaze.pageOrigin
         if (page == null) {
             drawRect(fill)
             drawContent()
             return
         }
-        val origin = IslandHaze.pageOrigin
         val r = radius.toPx()
         val reach = ceil(r).toInt()
-        val graphics = context ?: currentValueOf(LocalGraphicsContext).also { context = it }
-        val backdrop = layer?.takeUnless { it.isReleased } ?: graphics.createGraphicsLayer().also { layer = it }
-        if (blur == null || blurPx != r) { blur = BlurEffect(r, r, TileMode.Clamp); blurPx = r }
-        // The backdrop reaches one blur radius beyond the bar, so the blur at the bar's edge takes in what lies just outside it.
-        backdrop.record(IntSize(ceil(size.width).toInt() + 2 * reach, ceil(size.height).toInt() + 2 * reach)) {
-            drawRect(background)
-            translate(reach + origin.x - at.x, reach + origin.y - at.y) { drawLayer(page) }
+        if (size != drawnSize) { drawnSize = size; still = null }
+        val picture = still
+        if (picture != null) {
+            clipRect { drawImage(picture, Offset(-reach.toFloat(), -reach.toFloat())) }
+        } else {
+            val graphics = context ?: currentValueOf(LocalGraphicsContext).also { context = it }
+            val backdrop = layer?.takeUnless { it.isReleased } ?: graphics.createGraphicsLayer().also { layer = it }
+            if (blur == null || blurPx != r) { blur = BlurEffect(r, r, TileMode.Clamp); blurPx = r }
+            // The backdrop reaches one blur radius beyond the bar, so the blur at the bar's edge takes in what lies just outside it.
+            backdrop.record(IntSize(ceil(size.width).toInt() + 2 * reach, ceil(size.height).toInt() + 2 * reach)) {
+                drawRect(background)
+                translate(reach + origin.x - at.x, reach + origin.y - at.y) { drawLayer(page) }
+            }
+            backdrop.renderEffect = blur
+            backdrop.topLeft = IntOffset(-reach, -reach)
+            clipRect { drawLayer(backdrop) }
         }
-        backdrop.renderEffect = blur
-        backdrop.topLeft = IntOffset(-reach, -reach)
-        clipRect { drawLayer(backdrop) }
         drawRect(fill)
         drawContent()
+    }
+
+    private companion object {
+        /** Two ticks this close together: something is ticking. */
+        const val TICKING_MS = 1500L
+        /** Four frames within this time without a touch: the page redraws by itself. */
+        const val FAST_MS = 450L
+        /** Four frames taking longer than this: only a few a second. */
+        const val SLOW_MS = 700L
+        const val QUIET_MS = 1200L
+        const val IDLE_RENEW_MS = 5000L
     }
 }
 

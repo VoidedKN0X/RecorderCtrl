@@ -4,6 +4,13 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.1 (2026-12-23)
+
+Seen on a Galaxy S9 with the code of this version: recording, pause and resume, a bookmark, saving, recording with the app in the background, dark and light, and the update from 0.14.0 with its recording kept. Playing a recording was not tried again; nothing in it changed. The processor time was measured once for each version: 8.8 seconds per 20 seconds of recording before, 5.9 now.
+
+### Fixed
+- **Recording with the app open costs a third less of the phone's processor** than in 0.14.0, and each picture on the Record page is drawn faster. The page looks the same. Recording with the app in the background already cost next to nothing.
+
 ## v0.14.0 (2026-12-22)
 
 Seen on a phone with this version: recording, saving, playback, and recording and playback in the background. Pause, bookmarks, the name in the media controls and the update from the version before (recordings kept) were seen on a test build before the last changes to the recording page.

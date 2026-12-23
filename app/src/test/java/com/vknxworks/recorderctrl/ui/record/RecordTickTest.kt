@@ -2,7 +2,6 @@ package com.vknxworks.recorderctrl.ui.record
 
 import com.vknxworks.recorderctrl.record.PlaybackControls
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecordTickTest {
@@ -15,19 +14,11 @@ class RecordTickTest {
     }
 
     @Test
-    fun glowMovesInThreeDegreeSteps() {
-        // 120 steps a turn: the same step for half a second, so the blur is drawn twice a second, not ten times.
-        assertEquals(RecordTick.glowStep(RecordTick.fraction(1_000)), RecordTick.glowStep(RecordTick.fraction(1_400)), 0f)
-        assertTrue(RecordTick.glowStep(RecordTick.fraction(1_500)) > RecordTick.glowStep(RecordTick.fraction(1_400)))
-        assertEquals(1f, RecordTick.glowStep(1.5f), 0f)
-        // Never ahead of the ring.
-        for (ms in 0L..60_000L step 137) assertTrue(RecordTick.glowStep(RecordTick.fraction(ms)) <= RecordTick.fraction(ms))
-    }
-
-    @Test
-    fun slowerUnderTheTabBar() {
-        assertEquals(100L, RecordTick.delayMs(false))
-        assertTrue(RecordTick.delayMs(true) >= 250L)
+    fun placesOnlyChangeWithTheLengthOfTheTime() {
+        assertEquals("0:00.0", RecordTick.template("0:47.3"))
+        assertEquals(RecordTick.template("9:59.9"), RecordTick.template("1:23.4"))
+        assertEquals("00:00.0", RecordTick.template("10:00.0"))
+        assertEquals("0:00:00.0", RecordTick.template("1:02:03.4"))
     }
 
     @Test

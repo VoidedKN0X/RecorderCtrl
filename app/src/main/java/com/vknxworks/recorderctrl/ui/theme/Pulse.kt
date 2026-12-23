@@ -1,4 +1,7 @@
 package com.vknxworks.recorderctrl.ui.theme
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.ColorScheme
 
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -52,8 +55,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -190,7 +191,9 @@ fun CtrlHeroRing(
     stroke: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val sweep by animateFloatAsState(fraction.coerceIn(0f, 1f) * 360f, animationSpec = tween(900), label = "ring")
+    // The ring moves in whole steps of 3° and takes 0.4 s over it: a live value that barely differs draws nothing.
+    val target = (fraction.coerceIn(0f, 1f) * 120f).let { kotlin.math.round(it) } * 3f
+    val sweep by animateFloatAsState(target, animationSpec = tween(400), label = "ring")
     val dark = LocalCtrlColors.current.isDark
     val track = if (dark) Color(0xFF16171B) else Color(0xFFE6E8EC)
     val accent = PulseColors.Glow
@@ -201,18 +204,69 @@ fun CtrlHeroRing(
         val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
         rotate(-90f) { drawArc(paint, 0f, sweep, false, Offset(inset, inset), arcSize, alpha = alpha, style = Stroke(w, cap = StrokeCap.Round)) }
     }
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        if (sweep > 0f) {
-            Canvas(Modifier.matchParentSize().blur(14.dp, BlurredEdgeTreatment.Unbounded)) { arc(brush, alpha = if (dark) 0.55f else 0.35f) }
-        }
-        Canvas(Modifier.matchParentSize()) {
-            val w = stroke.toPx()
-            val inset = w / 2 + 8.dp.toPx()
-            drawArc(track, 0f, 360f, false, Offset(inset, inset), Size(this.size.width - inset * 2, this.size.height - inset * 2), style = Stroke(w))
-            if (sweep > 0f) arc(brush)
-        }
+    // Round, also where there is less height than it asks for (landscape).
+    Box(modifier.sizeIn(maxWidth = size, maxHeight = size).aspectRatio(1f), contentAlignment = Alignment.Center) {
+        // A layer of its own, and the moving value read only while drawing: a moving ring redraws the ring, not the page.
+        Spacer(Modifier.matchParentSize().islandTicking().drawWithCache {
+            val glow = RingGlow(lerp(accent, Color.White, 0.22f), this.size.minDimension, stroke.toPx(), stroke.toPx() / 2 + 8.dp.toPx())
+            onDrawBehind {
+                if (sweep > 0f) with(glow) { draw(sweep, alpha = if (dark) 0.55f else 0.35f) }
+                val w = stroke.toPx()
+                val inset = w / 2 + 8.dp.toPx()
+                drawArc(track, 0f, 360f, false, Offset(inset, inset), Size(this.size.width - inset * 2, this.size.height - inset * 2), style = Stroke(w))
+                if (sweep > 0f) arc(brush)
+            }
+        })
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = stroke * 2), content = content)
     }
+}
+
+/**
+ * The ring's glow: the arc as a 14 dp blur of it would look, without a real blur, which costs an off-screen pass in
+ * every frame the ring moves. One wide stroke fades out from the ring's middle line, and a half disc with the same
+ * fading closes each end.
+ */
+internal class RingGlow(color: Color, private val ring: Float, private val stroke: Float, inset: Float) {
+    private val radius = ring / 2 - inset
+    private val reach = GLOW_REACH * stroke
+    private val end = Offset(ring / 2 + radius, ring / 2)
+    private val along = Brush.radialGradient(
+        *Array(2 * GLOW_STOPS + 1) { i ->
+            val d = (i - GLOW_STOPS) / GLOW_STOPS.toFloat() * GLOW_REACH
+            ((radius + d * stroke) / (radius + reach)).coerceAtLeast(0f) to color.copy(alpha = glowAt(d))
+        },
+        center = Offset(ring / 2, ring / 2), radius = radius + reach,
+    )
+    private val cap = Brush.radialGradient(
+        *Array(GLOW_STOPS + 1) { i -> i / GLOW_STOPS.toFloat() to color.copy(alpha = glowAt(i / GLOW_STOPS.toFloat() * GLOW_REACH)) },
+        center = end, radius = reach,
+    )
+
+    fun DrawScope.draw(sweep: Float, alpha: Float) {
+        rotate(-90f) {
+            drawArc(along, 0f, sweep, false, Offset(ring / 2 - radius, ring / 2 - radius), Size(radius * 2, radius * 2), alpha = alpha, style = Stroke(reach * 2, cap = StrokeCap.Butt))
+            if (sweep >= 360f) return@rotate
+            val corner = Offset(end.x - reach, end.y - reach)
+            drawArc(cap, 180f, 180f, true, corner, Size(reach * 2, reach * 2), alpha = alpha)
+            rotate(sweep) { drawArc(cap, 0f, 180f, true, corner, Size(reach * 2, reach * 2), alpha = alpha) }
+        }
+    }
+}
+
+/** How far the glow reaches from the ring's middle line, in ring widths, and the number of gradient stops over that. */
+internal const val GLOW_REACH = 1.8f
+private const val GLOW_STOPS = 18
+
+/** The strength (0..1) of an 18 dp wide stroke blurred by 14 dp, [d] ring widths from its middle; 0 at [GLOW_REACH]. */
+private fun glowAt(d: Float): Float {
+    fun erf(x: Double): Double {
+        val t = 1 / (1 + 0.3275911 * kotlin.math.abs(x))
+        val y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * kotlin.math.exp(-x * x)
+        return if (x < 0) -y else y
+    }
+    val spread = 8.6 / 18.0 * 1.41421356
+    fun at(x: Double) = 0.5 * (erf((0.5 + x) / spread) + erf((0.5 - x) / spread))
+    return (at(d.toDouble()) - at(GLOW_REACH.toDouble())).coerceIn(0.0, 1.0).toFloat()
 }
 
 /**

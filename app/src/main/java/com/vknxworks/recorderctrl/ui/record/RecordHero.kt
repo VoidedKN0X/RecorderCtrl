@@ -18,19 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -46,6 +41,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -66,19 +63,36 @@ import com.vknxworks.recorderctrl.ui.common.formatDuration
 import com.vknxworks.recorderctrl.ui.theme.CtrlColors
 import com.vknxworks.recorderctrl.ui.theme.LocalCtrlColors
 import com.vknxworks.recorderctrl.ui.theme.PulseColors
+import com.vknxworks.recorderctrl.ui.theme.RingGlow
 import com.vknxworks.recorderctrl.ui.theme.islandTicking
 import kotlinx.coroutines.delay
 
 /** How the running time and the ring are paced. Plain numbers, so they can be tested. */
 object RecordTick {
-    /** The readout shows tenths: ten times a second, or four times while it lies under the tab bar. */
-    fun delayMs(underBar: Boolean): Long = if (underBar) 250L else 100L
+    /** The readout shows tenths: ten times a second. */
+    const val DELAY_MS = 100L
 
     /** The ring goes round once a minute. */
     fun fraction(elapsedMs: Long): Float = (elapsedMs.coerceAtLeast(0) % 60_000L) / 60_000f
 
-    /** The glow under the ring follows in 3° steps (twice a second), so its blur isn't drawn again for every tenth. */
-    fun glowStep(fraction: Float): Float = kotlin.math.floor(fraction.coerceIn(0f, 1f) * 120f) / 120f
+    /** [shown] with every digit a 0: the digits are all as wide, so this gives every character's place. */
+    fun template(shown: String): String = buildString(shown.length) { shown.forEach { append(if (it.isDigit()) '0' else it) } }
+}
+
+/** The running time's characters, each laid out once. */
+private class ClockGlyphs(private val measurer: TextMeasurer, private val style: TextStyle) {
+    private val made = HashMap<Char, TextLayoutResult>()
+    private var template = ""
+    private var layout: TextLayoutResult? = null
+
+    fun character(c: Char): TextLayoutResult = made.getOrPut(c) { measurer.measure(c.toString(), style, maxLines = 1, softWrap = false) }
+
+    fun places(shown: String): TextLayoutResult {
+        val t = RecordTick.template(shown)
+        layout?.let { if (t == template) return it }
+        template = t
+        return measurer.measure(t, style, maxLines = 1, softWrap = false).also { layout = it }
+    }
 }
 
 private val RingSize = 236.dp
@@ -102,9 +116,6 @@ fun RecordHero(state: RecState, label: String, line: String?, sub: String?, modi
     val now = remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     // Once a second, for TalkBack and for tests: the time without tenths.
     val spokenSeconds = remember { mutableLongStateOf(0L) }
-    val glow = remember { mutableFloatStateOf(0f) }
-    var ringUnderBar by remember { mutableStateOf(false) }
-    val barsUnderBar = remember { mutableStateOf(false) }
     val live = RecorderService.levels.collectAsStateWithLifecycle()
     val held = remember { mutableStateOf<List<Float>>(emptyList()) }
     // At rest (ready, paused, saving) the ring moves to its place over 0.9 s, as on the other pages.
@@ -127,15 +138,12 @@ fun RecordHero(state: RecState, label: String, line: String?, sub: String?, modi
                 val elapsed = current.value.elapsed(t)
                 now.longValue = t
                 if (elapsed / 1000 != spokenSeconds.longValue) spokenSeconds.longValue = elapsed / 1000
-                val g = RecordTick.glowStep(RecordTick.fraction(elapsed))
-                if (g != glow.floatValue) glow.floatValue = g
                 // With the clock, in the same frame: the microphone gives 20 levels a second, the page draws ten times.
                 held.value = RecorderService.levels.value
-                delay(RecordTick.delayMs(ringUnderBar || barsUnderBar.value))
+                delay(RecordTick.DELAY_MS)
             }
         }
     }
-    LaunchedEffect(Unit) { snapshotFlow { rest.value }.collect { if (current.value.status != Status.RECORDING) glow.floatValue = RecordTick.glowStep(it) } }
 
     /** The lit share of the ring right now. Read while drawing only. */
     fun fractionNow(): Float {
@@ -157,11 +165,12 @@ fun RecordHero(state: RecState, label: String, line: String?, sub: String?, modi
         rotate(-90f) { drawArc(brush, 0f, fraction * 360f, false, Offset(inset, inset), arcSize, alpha = alpha, style = Stroke(w, cap = StrokeCap.Round)) }
     }
 
-    val measurer = rememberTextMeasurer(cacheSize = 4)
+    val measurer = rememberTextMeasurer(cacheSize = 0)
     val valueStyle = TextStyle(
         fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.045).em, fontFeatureSettings = "tnum", color = text,
     )
+    val clock = remember(measurer, valueStyle) { ClockGlyphs(measurer, valueStyle) }
     val valueHeight = with(LocalDensity.current) { 60.sp.toDp() }
 
     Column(
@@ -176,17 +185,23 @@ fun RecordHero(state: RecState, label: String, line: String?, sub: String?, modi
             Box(
                 Modifier
                     .requiredSize(RingSize + GlowRoom * 2)
-                    .islandTicking { ringUnderBar = it }
+                    .islandTicking()
                     .padding(GlowRoom),
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(Modifier.fillMaxSize().blur(14.dp, BlurredEdgeTreatment.Unbounded)) { arc(glow.floatValue, alpha = if (dark) 0.55f else 0.35f) }
-                Canvas(Modifier.fillMaxSize()) {
-                    val w = RingStroke.toPx()
-                    val inset = w / 2 + 8.dp.toPx()
-                    drawArc(track, 0f, 360f, false, Offset(inset, inset), Size(size.width - inset * 2, size.height - inset * 2), style = Stroke(w))
-                    arc(fractionNow())
-                }
+                Spacer(
+                    Modifier.fillMaxSize().drawWithCache {
+                        val w = RingStroke.toPx()
+                        val inset = w / 2 + 8.dp.toPx()
+                        val glow = RingGlow(lerp(accent, Color.White, 0.22f), size.minDimension, w, inset)
+                        onDrawBehind {
+                            val f = fractionNow()
+                            if (f > 0f) with(glow) { draw(f * 360f, alpha = if (dark) 0.55f else 0.35f) }
+                            drawArc(track, 0f, 360f, false, Offset(inset, inset), Size(size.width - inset * 2, size.height - inset * 2), style = Stroke(w))
+                            arc(f)
+                        }
+                    },
+                )
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = RingStroke * 2)) {
                     Box(
                         Modifier
@@ -195,13 +210,17 @@ fun RecordHero(state: RecState, label: String, line: String?, sub: String?, modi
                             .semantics { this.text = AnnotatedString(formatDuration(spokenSeconds.longValue * 1000)) }
                             .drawBehind {
                                 val shown = formatDuration(current.value.elapsed(now.longValue), tenths = true)
-                                val l = measurer.measure(shown, valueStyle, maxLines = 1, softWrap = false)
+                                // The places come from a layout that is made again only when the time gets longer; the
+                                // digits are ready-made too: no text is laid out for each tenth of a second.
+                                val places = clock.places(shown)
                                 // Long times and large text shrink to fit inside the ring.
-                                val fit = minOf(size.width / l.size.width, size.height / l.size.height, 1f)
+                                val fit = minOf(size.width / places.size.width, size.height / places.size.height, 1f)
                                 withTransform({
-                                    translate((size.width - l.size.width * fit) / 2f, (size.height - l.size.height * fit) / 2f)
+                                    translate((size.width - places.size.width * fit) / 2f, (size.height - places.size.height * fit) / 2f)
                                     scale(fit, fit, Offset.Zero)
-                                }) { drawText(l) }
+                                }) {
+                                    shown.forEachIndexed { i, ch -> drawText(clock.character(ch), topLeft = Offset(places.getHorizontalPosition(i, true), 0f)) }
+                                }
                             },
                     )
                     // One long word shrinks to fit inside the ring instead of breaking in the middle.
@@ -230,7 +249,7 @@ fun RecordHero(state: RecState, label: String, line: String?, sub: String?, modi
         Spacer(Modifier.height(12.dp))
         // Loudness bars, newest on the right: 20 new ones a second, drawn two at a time together with the clock, in a layer of their own.
         val bar = CtrlColors.Text
-        Canvas(Modifier.fillMaxWidth().height(64.dp).islandTicking { barsUnderBar.value = it }) {
+        Canvas(Modifier.fillMaxWidth().height(64.dp).islandTicking()) {
             val levels = if (current.value.status == Status.RECORDING) held.value else live.value
             val n = RecorderService.LEVELS
             val w = size.width / n
