@@ -19,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -36,6 +38,7 @@ class AppContainer(val context: Context) {
     private val dataKeys = DataKeyStore(context.filesDir, KeystoreWrapper("recorderctrl_data_at_rest"))
 
     val recordings = Recordings(context, dataKeys)
+    private var retrying: Job? = null
 
     /** Transcripts, next to the recordings. */
     val transcripts = Transcripts(recordings, dataKeys)
@@ -57,6 +60,20 @@ class AppContainer(val context: Context) {
             recordings.load(RecorderService.state.value.part)
             transcripts.load()
         }
+        // The phone's secure storage can be busy for a moment: asked again, further and further apart.
+        recordings.onPending = {
+            appScope.launch {
+                if (retrying?.isActive == true) return@launch
+                retrying = launch {
+                    for (pause in listOf(1_000L, 4_000L, 15_000L, 60_000L, 300_000L)) {
+                        delay(pause)
+                        recordings.retry()
+                        if (transcripts.unreadable.value.isNotEmpty()) transcripts.load()
+                        if (!recordings.pending) break
+                    }
+                }
+            }
+        }
         appScope.launch { models.load() }
         // "Transcribe while charging": the job isn't kept over a restart, so it's set up again here.
         appScope.launch {
@@ -74,6 +91,13 @@ class AppContainer(val context: Context) {
     fun disableLock() {
         vault.disable()
     }
+
+    /**
+     * The key behind the PIN can't be used any more and the fingerprint doesn't open the lock either. Unlike "Forgot
+     * PIN?" everything stays: nothing is encrypted with that key. The old lock stays until [pin] is saved, so cut off
+     * before that, this can be done again.
+     */
+    suspend fun replaceLostLock(pin: String): Unit = withContext(Dispatchers.Default) { vault.setUp(pin) }
 
     /**
      * "Forgot PIN?": the PIN can't be recovered, and skipping it would make the lock pointless, so every

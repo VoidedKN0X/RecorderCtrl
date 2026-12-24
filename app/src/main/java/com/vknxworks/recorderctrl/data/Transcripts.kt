@@ -3,11 +3,15 @@ package com.vknxworks.recorderctrl.data
 import android.util.AtomicFile
 import com.vknxworks.recorderctrl.data.crypto.DataKeyStore
 import com.vknxworks.recorderctrl.data.crypto.SealedFile
+import com.vknxworks.recorderctrl.data.crypto.isCurrent
+import com.vknxworks.recorderctrl.data.crypto.openSealed
+import com.vknxworks.recorderctrl.data.crypto.sealNew
 import com.vknxworks.recorderctrl.transcribe.Transcript
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -18,9 +22,8 @@ import java.io.File
  *
  * The files are encrypted at rest with the app's data key ([DataKeyStore], [SealedFile]). A transcript from before
  * encryption is still read, and is replaced by its encrypted copy when the app starts ([SealedFile.sealInPlace]);
- * without a data key ordinary files are read and written as before. An encrypted transcript that can't be opened is
- * never overwritten: it shows in [unreadable], and making the transcript again first moves it aside as
- * `<recording file>.transcript.json.unreadable`.
+ * without a data key nothing is written. An encrypted transcript that can't be opened is never overwritten: it shows in
+ * [unreadable], and making the transcript again first moves it aside as `<recording file>.transcript.json.unreadable-<time>`.
  */
 class Transcripts(private val recordings: Recordings, private val keys: DataKeyStore) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -41,7 +44,6 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
      * thread; the data key is fetched (or made) here too, never on the main thread.
      */
     suspend fun load() = withContext(Dispatchers.IO) {
-        keys.get(create = true)
         val dir = recordings.dir
         runCatching { restoreAside(dir) }
         val map = HashMap<String, String>()
@@ -63,16 +65,6 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
         load()
     }
 
-    /** Sealed bytes opened with the data key, or null when there is no key or it doesn't open them. */
-    private fun open(sealed: ByteArray): ByteArray? {
-        val key = keys.get(create = false) ?: return null
-        return try {
-            SealedFile.open(key, sealed)
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     private fun decode(plain: ByteArray): Transcript? =
         runCatching { json.decodeFromString(Transcript.serializer(), String(plain, Charsets.UTF_8)) }.getOrNull()
 
@@ -85,19 +77,15 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
         return synchronized(fileLock) {
             val bytes = runCatching { AtomicFile(f).readFully() }.getOrNull() ?: return null
             val sealed = SealedFile.isSealed(bytes)
-            val plain = if (sealed) open(bytes) else bytes
+            val plain = if (sealed) keys.openSealed(bytes) else bytes
             if (plain == null) {
                 onUnreadable()
                 return null
             }
             val t = decode(plain) ?: return null
-            if (migrate && !sealed) {
-                try {
-                    val key = keys.get(create = true)
-                    if (key != null) SealedFile.sealInPlace(key, f, File(f.parentFile, f.name + SEAL_TMP))
-                } catch (e: Throwable) {
-                    // The ordinary file stays in use.
-                }
+            // From before encryption, or sealed with a key from before a new start: sealed with the one of today.
+            if (migrate && !(sealed && keys.isCurrent(bytes))) runCatching {
+                keys.sealNew(plain)?.let { SealedFile.writeAtomic(f, File(f.parentFile, f.name + SEAL_TMP), it) }
             }
             t
         }
@@ -108,14 +96,14 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
      * has no other transcript.
      */
     private fun restoreAside(dir: File) {
-        dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(SUFFIX + ASIDE) }.forEach { aside ->
+        dir.listFiles().orEmpty().filter { it.isFile && (SUFFIX + ASIDE) in it.name }.sortedByDescending { it.name }.forEach { aside ->
             synchronized(fileLock) {
                 try {
-                    val base = File(dir, aside.name.removeSuffix(ASIDE))
+                    val base = File(dir, aside.name.substringBeforeLast(ASIDE))
                     val recording = File(dir, base.name.removeSuffix(SUFFIX))
                     if (!base.exists() && recording.isFile) {
                         val bytes = aside.readBytes()
-                        if (SealedFile.isSealed(bytes) && open(bytes)?.let(::decode) != null) aside.renameTo(base)
+                        if (SealedFile.isSealed(bytes) && keys.openSealed(bytes)?.let(::decode) != null) aside.renameTo(base)
                     }
                 } catch (e: Exception) {
                     // Left where it is.
@@ -132,16 +120,25 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
         t
     }
 
-    suspend fun save(t: Transcript): Boolean = withContext(Dispatchers.IO) {
+    /** Saves [t], after a few tries when the phone's secure storage is busy: it took minutes to make. False: not saved. */
+    suspend fun save(t: Transcript): Boolean {
+        for (pause in listOf(0L, 1_000L, 4_000L, 15_000L)) {
+            delay(pause)
+            if (pause > 0) keys.reset()
+            if (saveNow(t)) return true
+        }
+        return false
+    }
+
+    private suspend fun saveNow(t: Transcript): Boolean = withContext(Dispatchers.IO) {
         val ok = synchronized(fileLock) {
             val base = fileFor(t.recording)
-            // An encrypted transcript that can't be opened is kept aside, never overwritten.
-            val old = if (base.isFile) runCatching { AtomicFile(base).readFully() }.getOrNull() else null
-            if (old != null && SealedFile.isSealed(old) && open(old) == null && !moveAside(base)) return@synchronized false
             val plain = runCatching { json.encodeToString(Transcript.serializer(), t).toByteArray(Charsets.UTF_8) }.getOrNull()
                 ?: return@synchronized false
-            // Encrypted when there's a data key; the ordinary file otherwise, as before.
-            val bytes = keys.get(create = true)?.let { SealedFile.sealChecked(it, plain) } ?: plain
+            val bytes = keys.sealNew(plain) ?: return@synchronized false
+            // An encrypted transcript that can't be opened is kept aside, never overwritten.
+            val old = if (base.isFile) runCatching { AtomicFile(base).readFully() }.getOrNull() else null
+            if (old != null && SealedFile.isSealed(old) && keys.openSealed(old) == null && !moveAside(base)) return@synchronized false
             val f = AtomicFile(base)
             val out = runCatching { f.startWrite() }.getOrNull() ?: return@synchronized false
             try {
@@ -162,8 +159,9 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
 
     /** Moves a transcript file out of the way without deleting it (or an earlier one set aside). False when that fails. */
     private fun moveAside(base: File): Boolean = try {
-        var aside = File(base.parentFile, base.name + ASIDE)
-        if (aside.exists()) aside = File(base.parentFile, base.name + ASIDE + "." + System.currentTimeMillis())
+        var time = System.currentTimeMillis()
+        while (File(base.parentFile, base.name + ASIDE + "-" + time).exists()) time++
+        val aside = File(base.parentFile, base.name + ASIDE + "-" + time)
         base.renameTo(aside)
     } catch (e: Exception) {
         false

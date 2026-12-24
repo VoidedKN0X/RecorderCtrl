@@ -4,6 +4,20 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.4 (2026-12-25)
+
+Checked before this release was published, on a Samsung Galaxy S9 with made-up recordings and test builds shrunk like the released ones. The S9 has no separate security chip, so lost and busy keys, the fingerprint and the phone's screen lock were stand-ins. Tried: updating from 0.14.3 with the app lock on, closed by force at each step of the move to the new key; a key that is busy, lost and back again; new recordings while the old names can't be opened; both ways back in when the PIN's key is lost; and a cut-off recording that can't get its name: 0.14.3 deleted it, this version keeps it and shows it at a later start. No recording was made with the microphone.
+
+### Fixed
+- **Your PIN works again after a phone update that broke its key.** Some phones lose the key behind the PIN when the system is updated, and then refuse the right PIN. RecorderCtrl now says so, and lets you in with your fingerprint or by resetting the lock with your phone's screen lock. What the app keeps stays.
+- **Names, bookmarks and transcripts after a phone update.** Some phones lose the key that encrypts them when the system is updated. The key is now kept in a way that doesn't depend on the phone's separate security chip; a key that still works moves over by itself.
+- **When the key doesn't work, the app says so** in the Recordings list, and offers to try again. Your recordings are all there and can be played, shared and changed. The names you gave come back by themselves if the key works again. What was encrypted only with a key that is really lost can't be recovered.
+- **When the phone's secure storage is only busy for a moment, nothing is moved or replaced.** The app waits and asks again.
+- **Names, bookmarks and transcripts are never saved unencrypted any more.** Earlier versions did that when there was no key.
+- **Transcripts that were set aside more than once** are all looked at again, not only the first.
+- **A save that can't be put in its place no longer removes the copy that was there.**
+- **A recording that was cut off is only deleted when it can't be played,** no longer when it couldn't get its name.
+
 ## v0.14.3 (2026-12-23)
 
 Seen on a Galaxy S9 with this version's code and a made-up sound instead of the microphone: the calm page, back to tenths after a touch, and the update from 0.14.2 with the app lock on and its recording kept. Left alone while recording, the app took 8 to 10 % of one processor core between 10 and 40 seconds after the last touch, against 19 % in 0.14.2 (three measurements each). In the first ten seconds nothing changes.

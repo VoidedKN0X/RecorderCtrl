@@ -1,5 +1,8 @@
 package com.vknxworks.recorderctrl.ui.list
 
+import com.vknxworks.recorderctrl.ui.components.WarningCard
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.outlined.Lock
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,6 +100,7 @@ fun RecordingsScreen() {
     val c = context.container
     val scope = rememberCoroutineScope()
     val list by c.recordings.list.collectAsStateWithLifecycle()
+    val namesUnreadable by c.recordings.namesUnreadable.collectAsStateWithLifecycle()
     val play by Player.state.collectAsStateWithLifecycle()
     val rec by RecorderService.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -128,6 +132,14 @@ fun RecordingsScreen() {
                 stringResource(R.string.tab_recordings),
                 label = if (list.isEmpty()) null else context.resources.getQuantityString(R.plurals.recordings_count, list.size, list.size) + " · " + formatDuration(total),
             )
+        }
+        if (namesUnreadable) {
+            item {
+                WarningCard(stringResource(R.string.names_unreadable), Icons.Outlined.Lock, Modifier.padding(horizontal = Gutter, vertical = 6.dp))
+                TextButton(onClick = { c.appScope.launch { c.recordings.retry(); c.transcripts.retry() } }, modifier = Modifier.padding(horizontal = Gutter)) {
+                    Text(stringResource(R.string.transcript_unreadable_retry), color = CtrlColors.AccentText)
+                }
+            }
         }
         if (list.size > 4 || q.isNotEmpty()) {
             item {
