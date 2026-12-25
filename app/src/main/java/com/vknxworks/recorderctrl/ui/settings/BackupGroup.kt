@@ -48,12 +48,12 @@ fun BackupGroup() {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            if (c.settings.safe.unreadable.value) {
+            val own = c.settings.known() ?: run {
                 Toast.makeText(context, R.string.settings_file_unreadable, Toast.LENGTH_LONG).show()
                 return@launch
             }
             val ok = try {
-                val text = SettingsBackups.export(c.settings.settings.value, BuildConfig.VERSION_NAME, OffsetDateTime.now().toString())
+                val text = SettingsBackups.export(own, BuildConfig.VERSION_NAME, OffsetDateTime.now().toString())
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: throw IOException()
                 }

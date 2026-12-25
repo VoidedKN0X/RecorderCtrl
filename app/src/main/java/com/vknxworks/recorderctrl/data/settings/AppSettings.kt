@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
@@ -126,6 +127,9 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
             }
         }
     }
+
+    /** The user's own settings, once they were read; null while they can't be. For whatever leaves the app, such as a settings file. */
+    suspend fun known(): AppSettings? = prefs.first().takeIf { it !== safe.cautious }?.toSettings()
 
     private fun Preferences.toSettings() = AppSettings(
         quality = enumOr(this[K.quality], Quality.STANDARD),

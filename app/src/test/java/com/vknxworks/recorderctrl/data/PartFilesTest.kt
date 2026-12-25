@@ -103,4 +103,16 @@ class PartFilesTest {
         assertTrue(has(page, page, page))
         assertTrue("unknown: kept", has(some))
     }
+
+    /** Also when the service was ended by Android: the header is only behind when it didn't stop cleanly. */
+    @Test fun aLosslessOneThatDidntStopCleanlyIsRepairedFirst() {
+        val repaired = mutableListOf<String>()
+        val parts = PartFiles(dir, { 0L }, { "sound" in it.readText() }, { repaired += it.name })
+        parts.finish(put("rec_1.wav.part", "sound"), stopped = true)
+        assertEquals(emptyList<String>(), repaired)
+        parts.finish(put("rec_2.wav.part", "sound"), stopped = false)
+        parts.finish(put("rec_3.m4a.part", "sound"), stopped = false)
+        assertEquals(listOf("rec_2.wav.part"), repaired)
+        assertEquals(setOf("rec_1.wav", "rec_2.wav", "rec_3.m4a"), files().keys)
+    }
 }

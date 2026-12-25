@@ -95,7 +95,9 @@ object WavFormat {
             val l = layout(head, raf.length()) ?: return@use false
             if (l.dataOffset != HEADER_BYTES.toLong()) return@use false
             raf.seek(0)
-            raf.write(header(l.rate, l.channels, l.dataBytes))
+            // The size in the header can be up to two seconds behind; nothing but sound ever follows it here.
+            val sound = raf.length() - HEADER_BYTES
+            raf.write(header(l.rate, l.channels, sound - sound % l.frameBytes))
             true
         }
     }.getOrDefault(false)

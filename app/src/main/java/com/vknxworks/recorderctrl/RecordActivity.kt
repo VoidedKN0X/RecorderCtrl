@@ -40,7 +40,7 @@ class RecordActivity : ComponentActivity() {
 
 
     /**
-     * The file of a recording that was already running (started in RecorderCtrl itself) when this screen opened.
+     * The file of a recording that was already running or being saved (started in RecorderCtrl itself) when this screen opened.
      * It isn't this screen's to throw away or hand to the other app: Cancel and Back leave it recording.
      */
     private var foreignPart: String? = null
@@ -48,7 +48,7 @@ class RecordActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         foreignPart = if (savedInstanceState != null) savedInstanceState.getString(KEY_FOREIGN)
-        else RecorderService.state.value.takeIf { it.active }?.part?.name
+        else RecorderService.state.value.part?.name
         enableEdgeToEdge()
         setContent {
             CtrlWindow(this) {

@@ -25,7 +25,7 @@ class PartFiles(
     /** At a start: names the recordings that were cut off, except [active], which is being recorded now. */
     fun recover(active: File?) {
         dir.listFiles().orEmpty().filter { isPart(it.name) && it.absolutePath != active?.absolutePath }.forEach { part ->
-            if (part.name.removeSuffix(REFUSED).endsWith(".wav$PART")) runCatching { repair(part) }
+            mend(part)
             when {
                 duration(part) > 0 || sound(part) -> name(part)
                 part.length() == 0L -> part.delete()
@@ -39,10 +39,18 @@ class PartFiles(
      * Names a recording that just ended and gives its file, whether it can be read now or not. [stopped]: the recorder
      * ended it cleanly. Null: nothing was recorded, or it can't be named now; the file is looked at again at the next start.
      */
-    fun finish(part: File, stopped: Boolean): File? = when {
-        part.length() == 0L -> { part.delete(); null }
-        stopped || duration(part) > 0 || sound(part) -> name(part)
-        else -> null
+    fun finish(part: File, stopped: Boolean): File? {
+        if (!stopped) mend(part)
+        return when {
+            part.length() == 0L -> { part.delete(); null }
+            stopped || duration(part) > 0 || sound(part) -> name(part)
+            else -> null
+        }
+    }
+
+    /** The header of a lossless recording that didn't end well is behind. */
+    private fun mend(part: File) {
+        if (part.name.removeSuffix(REFUSED).endsWith(".wav$PART")) runCatching { repair(part) }
     }
 
     /** Null when it couldn't be renamed: it stays where it is. */

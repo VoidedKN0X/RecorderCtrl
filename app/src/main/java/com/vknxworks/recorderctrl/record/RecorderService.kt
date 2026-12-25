@@ -30,7 +30,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.log10
 
@@ -73,6 +72,9 @@ class RecorderService : Service() {
     private var createdAt = 0L
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val work = OpenWork()
+    private var lastStart = 0
 
     /** True while [meter] is scheduled. */
     private var metering = false
@@ -124,6 +126,7 @@ class RecorderService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStart = startId
         when (intent?.action) {
             ACTION_START -> start()
             ACTION_PAUSE -> pause()
@@ -132,11 +135,20 @@ class RecorderService : Service() {
             ACTION_DISCARD -> finish(save = false)
             ACTION_BOOKMARK -> {
                 bookmark()
-                if (recorder == null) stopSelf()
+                stopWhenIdle()
             }
-            else -> if (recorder == null) stopSelf()
+            else -> stopWhenIdle()
         }
         return START_NOT_STICKY
+    }
+
+    /** Ends the service, unless something is still being recorded or saved, or a new start is already on its way. */
+    private fun stopWhenIdle() {
+        if (!work.none(recording = recorder != null)) return
+        _state.value = RecState()
+        _levels.value = emptyList()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(lastStart)
     }
 
     private fun start() {
@@ -147,7 +159,7 @@ class RecorderService : Service() {
         } catch (e: Exception) {
             // Android refused (no microphone permission, or started from the background).
             _result.value = SaveResult.Failed
-            stopSelf()
+            stopWhenIdle()
             return
         }
         val settings = container.settings.settings.value
@@ -206,10 +218,7 @@ class RecorderService : Service() {
             clearMic()
             part.delete()
             _result.value = SaveResult.Failed
-            _state.value = RecState()
-            _levels.value = emptyList()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            stopWhenIdle()
             return
         }
         recorder = capture
@@ -330,18 +339,16 @@ class RecorderService : Service() {
         metering = false
         handler.removeCallbacks(meter)
         recorder = null
-        if (r == null) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return
-        }
+        if (r == null) return stopWhenIdle()
         stopWatchingCalls()
         // stop() fails when nothing was recorded yet (a tap on Stop right after Record).
         val stopped = r.stop()
         r.release()
         clearMic()
         val part = s.part
+        val at = createdAt // A new recording may begin while this one is being saved.
         _state.value = s.copy(status = Status.SAVING, runningSince = 0L)
+        work.saveBegins()
         scope.launch {
             val result: SaveResult = if (part == null) SaveResult.Failed else when (PartFate.of(save, stopped)) {
                 PartFate.DISCARD -> { part.delete(); SaveResult.Discarded }
@@ -349,19 +356,16 @@ class RecorderService : Service() {
                 // whatever sound there is is kept (PartFiles), only nothing at all is a failure (a tap on Stop right
                 // after Record).
                 PartFate.SALVAGE -> {
-                    withContext(Dispatchers.IO) { if (part.name.endsWith(".wav.part")) WavFormat.repair(part) }
-                    container.recordings.add(part, defaultName(this@RecorderService, createdAt), createdAt, s.bookmarks, stopped = false)
+                    container.recordings.add(part, defaultName(this@RecorderService, at), at, s.bookmarks, stopped = false)
                         ?.let { SaveResult.Saved(it) } ?: SaveResult.Failed
                 }
-                PartFate.SAVE -> container.recordings.add(part, defaultName(this@RecorderService, createdAt), createdAt, s.bookmarks)
+                PartFate.SAVE -> container.recordings.add(part, defaultName(this@RecorderService, at), at, s.bookmarks)
                     ?.let { SaveResult.Saved(it) } ?: SaveResult.Failed
             }
             _result.value = result
             if (result is SaveResult.Saved) com.vknxworks.recorderctrl.transcribe.AutoTranscribe.schedule(this@RecorderService)
-            _state.value = RecState()
-            _levels.value = emptyList()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            work.saveEnds()
+            stopWhenIdle()
         }
     }
 
@@ -384,9 +388,10 @@ class RecorderService : Service() {
                 // The app's scope outlives this service.
                 container.appScope.launch { container.recordings.add(part, name, at, marks, stopped)?.let { _result.value = SaveResult.Saved(it) } }
             }
-            _state.value = RecState()
-            _levels.value = emptyList()
         }
+        // Also when a save was cut short: its file gets its name at the next start.
+        _state.value = RecState()
+        _levels.value = emptyList()
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         super.onDestroy()
     }
