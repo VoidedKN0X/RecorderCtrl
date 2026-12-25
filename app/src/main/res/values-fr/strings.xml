@@ -309,4 +309,6 @@
     <string name="lock_reset_keep_confirm">Réinitialiser</string>
     <string name="lock_try_again">Réessayer</string>
     <string name="lock_try_pin">Saisir quand même le code PIN</string>
+    <string name="unplayable">Lecture impossible pour le moment</string>
+    <string name="unplayable_body">Android ne peut pas lire cet enregistrement pour le moment. Il est conservé et n\'est supprimé que si vous le supprimez. Réessayez, aussi après un redémarrage du téléphone, ou enregistrez une copie.</string>
 </resources>

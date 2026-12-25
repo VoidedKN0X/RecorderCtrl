@@ -98,13 +98,21 @@ class RecordingIndex(private val dir: File, private val keys: DataKeyStore) {
         private const val ASIDE = "recordings.json.unreadable"
 
         /**
-         * [now] with what [older] knows besides it. A name from [older] only replaces one that was made from the file's
-         * name, never one that was chosen since.
+         * [now] with what [older] knows besides it, field by field: a name from [older] only replaces one that was made
+         * from the file's name, never one that was chosen since; bookmarks of both; the length [now] has, which is newer.
          */
         internal fun withNames(now: List<Recording>, older: List<Recording>): List<Recording> {
             val byFile = older.associateBy { it.file }
             val have = now.mapTo(HashSet()) { it.file }
-            return now.map { r -> byFile[r.file]?.takeIf { r.name == File(r.file).nameWithoutExtension } ?: r } + older.filter { it.file !in have }
+            return now.map { r -> byFile[r.file]?.let { merged(r, it) } ?: r } + older.filter { it.file !in have }
         }
+
+        private fun merged(now: Recording, older: Recording) = now.copy(
+            name = if (now.name == File(now.file).nameWithoutExtension) older.name else now.name,
+            // One an earlier version made from the audio file has the time it ended.
+            createdAt = minOf(now.createdAt, older.createdAt),
+            durationMs = if (now.playable) now.durationMs else older.durationMs,
+            bookmarks = (now.bookmarks + older.bookmarks).distinct().sorted(),
+        )
     }
 }

@@ -63,7 +63,7 @@ object AutoTranscribe {
         if (!charging) return false
         val next = withContext(Dispatchers.IO) {
             c.recordings.list.value.sortedBy { it.createdAt }.firstOrNull { r ->
-                r.id !in skipped && !Transcripts.hasAny(c.recordings.dir, r.file)
+                r.playable && r.id !in skipped && !Transcripts.hasAny(c.recordings.dir, r.file)
             }
         } ?: return false
         return TranscribeService.start(context.applicationContext, next, s.transcribeLanguage, auto = true)

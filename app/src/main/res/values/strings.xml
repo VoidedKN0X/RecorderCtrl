@@ -268,4 +268,6 @@
     <string name="lock_reset_keep_confirm">Reset the lock</string>
     <string name="lock_try_again">Try again</string>
     <string name="lock_try_pin">Enter the PIN anyway</string>
+    <string name="unplayable">Can\'t be played right now</string>
+    <string name="unplayable_body">Android can\'t read this recording right now. It\'s kept, and it\'s only deleted if you delete it. Try again, also after restarting the phone, or save a copy.</string>
 </resources>

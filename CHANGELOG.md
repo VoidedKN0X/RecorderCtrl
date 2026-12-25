@@ -4,6 +4,18 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.5 (2026-12-25)
+
+Checked before this release was published, on a Samsung Galaxy S9 with test builds shrunk like the released ones. The microphone was never used: the recordings were made-up silent files, and Android's media reader was made to fail. With 0.14.4 a finished recording and a cut-off one were gone then. This version kept them and showed them in the list, and once the reader worked they had their length and one was played. Also tried: a cut-off recording with the file name of another one, one without any sound at two starts, deleting one by hand while it can't be played, saving a copy of one, a new name given while the names couldn't be opened, and the update with the app lock on. Not tried: a real recording that Android can't read.
+
+### Fixed
+- **A recording you finished is never deleted because Android can't read it for a moment.** Earlier versions looked once at a recording right after you tapped Stop, and deleted it when that failed. It now stays in the list, marked "Can't be played right now". You can try again, share it, save a copy or delete it.
+- **A recording that was cut off is kept when there is any sound in it,** also when it can't be played now. One without any sound is only removed at the second start of the app.
+- **A recording never takes the place of another one** with the same file name.
+- When names and bookmarks can be opened again after a time without them, nothing chosen meanwhile is lost: a new name stays, and the old bookmarks come back with it.
+- **The Recordings page no longer closes the app when two recordings have the same time.** That could happen when two cut-off recordings were recovered at one start.
+- A recovered recording shows the time it was made, not the time it was recovered.
+
 ## v0.14.4 (2026-12-25)
 
 Checked before this release was published, on a Samsung Galaxy S9 with made-up recordings and test builds shrunk like the released ones. The S9 has no separate security chip, so lost and busy keys, the fingerprint and the phone's screen lock were stand-ins. Tried: updating from 0.14.3 with the app lock on, closed by force at each step of the move to the new key; a key that is busy, lost and back again; new recordings while the old names can't be opened; both ways back in when the PIN's key is lost; and a cut-off recording that can't get its name: 0.14.3 deleted it, this version keeps it and shows it at a later start. No recording was made with the microphone.

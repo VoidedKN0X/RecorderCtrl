@@ -346,11 +346,11 @@ class RecorderService : Service() {
             val result: SaveResult = if (part == null) SaveResult.Failed else when (PartFate.of(save, stopped)) {
                 PartFate.DISCARD -> { part.delete(); SaveResult.Discarded }
                 // The recorder didn't stop cleanly (an error mid-recording, storage full, the microphone taken):
-                // keep what was recorded up to then if it plays. Recordings.add deletes it only when it has no
-                // readable audio (a tap on Stop right after Record, or an .m4a cut off before it was finished).
+                // whatever sound there is is kept (PartFiles), only nothing at all is a failure (a tap on Stop right
+                // after Record).
                 PartFate.SALVAGE -> {
                     withContext(Dispatchers.IO) { if (part.name.endsWith(".wav.part")) WavFormat.repair(part) }
-                    container.recordings.add(part, defaultName(this@RecorderService, createdAt), createdAt, s.bookmarks)
+                    container.recordings.add(part, defaultName(this@RecorderService, createdAt), createdAt, s.bookmarks, stopped = false)
                         ?.let { SaveResult.Saved(it) } ?: SaveResult.Failed
                 }
                 PartFate.SAVE -> container.recordings.add(part, defaultName(this@RecorderService, createdAt), createdAt, s.bookmarks)
@@ -373,7 +373,7 @@ class RecorderService : Service() {
             val r = recorder
             recorder = null
             stopWatchingCalls()
-            r?.stop()
+            val stopped = r?.stop() ?: false
             r?.release()
             clearMic()
             val s = _state.value
@@ -382,7 +382,7 @@ class RecorderService : Service() {
                 val at = createdAt
                 val marks = s.bookmarks
                 // The app's scope outlives this service.
-                container.appScope.launch { container.recordings.add(part, name, at, marks)?.let { _result.value = SaveResult.Saved(it) } }
+                container.appScope.launch { container.recordings.add(part, name, at, marks, stopped)?.let { _result.value = SaveResult.Saved(it) } }
             }
             _state.value = RecState()
             _levels.value = emptyList()

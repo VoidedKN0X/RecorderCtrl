@@ -21,12 +21,15 @@ data class Recording(
     val file: String,
     val name: String,
     val createdAt: Long,
+    /** 0: Android couldn't read it yet ([playable]). */
     val durationMs: Long,
     val sizeBytes: Long,
     val mime: String,
     /** Moments marked while recording (ms from the start), in order. */
     val bookmarks: List<Long> = emptyList(),
-)
+) {
+    val playable: Boolean get() = durationMs > 0
+}
 
 /**
  * The recordings: audio files in the app's private folder (encrypted with the phone, invisible to other apps), and
@@ -45,6 +48,8 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
 
     val dir: File get() = File(context.filesDir, "recordings").apply { mkdirs() }
     private val index = RecordingIndex(context.filesDir, keys)
+    // A lossless recording's header only has its sizes from a few seconds before it was cut off.
+    private val parts by lazy { PartFiles(dir, ::durationOf, repair = { com.vknxworks.recorderctrl.record.WavFormat.repair(it) }) }
 
     private val _namesUnreadable = MutableStateFlow(false)
     /** The names and bookmarks can't be opened; the recordings themselves are all there. */
@@ -63,12 +68,7 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
     suspend fun load(active: File? = null) = withContext(Dispatchers.IO) {
         synchronized(lock) {
             // A recording interrupted by a crash or power loss: keep it if Android can still read it.
-            dir.listFiles().orEmpty().filter { it.name.endsWith(".part") && it.absolutePath != active?.absolutePath }.forEach { part ->
-                // A lossless recording's header only has its sizes from a few seconds before it was cut off.
-                if (part.name.endsWith(".wav.part")) com.vknxworks.recorderctrl.record.WavFormat.repair(part)
-                // One that plays but can't get its name now stays for the next start.
-                if (durationOf(part) <= 0) part.delete() else part.renameTo(File(dir, part.name.removeSuffix(".part")))
-            }
+            parts.recover(active)
             read()
             _loaded.value = true
         }
@@ -88,15 +88,18 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
             val known = named.filter { File(dir, it.file).isFile }
             val names = known.map { it.file }.toSet()
             val found = dir.listFiles().orEmpty()
-                .filter { it.isFile && !it.name.endsWith(".part") && !Transcripts.isTranscriptFile(it.name) && it.name !in names }
-                .mapNotNull { f ->
-                    durationOf(f).takeIf { it > 0 }?.let { d ->
-                        Recording(f.lastModified(), f.name, f.nameWithoutExtension, f.lastModified(), d, f.length(), mimeOf(f.name))
-                    }
-                }
-            (known + found).distinctBy { it.file }.sortedByDescending { it.createdAt }
+                .filter { it.isFile && !PartFiles.isPart(it.name) && !Transcripts.isTranscriptFile(it.name) && it.name !in names }
+                .map { f -> PartFiles.startedAt(f).let { at -> Recording(at, f.name, f.nameWithoutExtension, at, 0L, f.length(), mimeOf(f.name)) } }
+            // One that couldn't be read before is tried again.
+            (known + found).map { r -> if (r.playable) r else measured(r) }.distinctBy { it.file }.sortedByDescending { it.createdAt }.ownIds()
         }
         _namesUnreadable.value = index.shut
+    }
+
+    /** [r] with the length Android reads now; 0 when it can't. */
+    private fun measured(r: Recording): Recording {
+        val d = durationOf(file(r)).coerceAtLeast(0)
+        return if (d == 0L) r.copy(durationMs = 0) else r.copy(durationMs = d, sizeBytes = file(r).length(), bookmarks = r.bookmarks.filter { it in 0..d })
     }
 
     private fun change(f: (List<Recording>) -> List<Recording>) {
@@ -109,18 +112,15 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
     }
 
     /** A new file to record into; it gets its real name when the recording is saved. */
-    fun newPartFile(ext: String, createdAt: Long): File = File(dir, "rec_$createdAt.$ext.part")
+    fun newPartFile(ext: String, createdAt: Long): File = parts.new(ext, createdAt)
 
-    /** Adds a finished recording; returns it, or null when the file is empty or unreadable. */
-    suspend fun add(part: File, name: String, createdAt: Long, bookmarks: List<Long> = emptyList()): Recording? = withContext(Dispatchers.IO) {
-        val target = File(dir, part.name.removeSuffix(".part"))
-        if (!part.renameTo(target)) return@withContext null
-        val d = durationOf(target)
-        if (d <= 0 || target.length() == 0L) {
-            target.delete()
-            return@withContext null
-        }
-        val r = Recording(createdAt, target.name, name, createdAt, d, target.length(), mimeOf(target.name), bookmarks.filter { it in 0..d }.distinct().sorted())
+    /**
+     * Adds a finished recording and returns it, also when Android can't read it now. Null when nothing was recorded, or
+     * it couldn't get its name (looked at again at the next start). [stopped]: the recorder ended it cleanly.
+     */
+    suspend fun add(part: File, name: String, createdAt: Long, bookmarks: List<Long> = emptyList(), stopped: Boolean = true): Recording? = withContext(Dispatchers.IO) {
+        val target = synchronized(lock) { parts.finish(part, stopped) } ?: return@withContext null
+        val r = measured(Recording(createdAt, target.name, name, createdAt, 0L, target.length(), mimeOf(target.name), bookmarks.distinct().sorted()))
         change { it.filter { x -> x.file != r.file } + r }
         r
     }
@@ -189,6 +189,12 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
     }
 
     companion object {
+        /** The list can't show two recordings with one id: a second one gets the next free one. */
+        internal fun List<Recording>.ownIds(): List<Recording> {
+            val used = mapTo(HashSet()) { it.id }
+            val seen = HashSet<Long>()
+            return map { r -> if (seen.add(r.id)) r else r.copy(id = generateSequence(r.id + 1) { it + 1 }.first { used.add(it) }.also(seen::add)) }
+        }
 
         fun durationOf(f: File): Long = runCatching {
             MediaMetadataRetriever().use { m ->

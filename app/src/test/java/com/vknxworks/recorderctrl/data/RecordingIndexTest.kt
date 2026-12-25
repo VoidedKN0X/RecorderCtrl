@@ -126,6 +126,15 @@ class RecordingIndexTest {
         assertTrue(asides().isEmpty())
     }
 
+    @Test fun whatEitherIndexKnowsIsKeptFieldByField() {
+        val older = rec("a.m4a", "Interview").copy(createdAt = 5, durationMs = 9, bookmarks = listOf(100, 300))
+        val now = rec("a.m4a", "a").copy(createdAt = 8, durationMs = 7, bookmarks = listOf(200, 300))
+        val all = older.copy(durationMs = 7, bookmarks = listOf(100, 200, 300))
+        assertEquals(listOf(all), RecordingIndex.withNames(listOf(now), listOf(older)))
+        assertEquals("no length yet", listOf(all.copy(durationMs = 9)), RecordingIndex.withNames(listOf(now.copy(durationMs = 0)), listOf(older)))
+        assertEquals("a name chosen since stays", listOf(all.copy(name = "New")), RecordingIndex.withNames(listOf(now.copy(name = "New")), listOf(older)))
+    }
+
     @Test fun aDamagedIndexIsKept() {
         named()
         val bad = file.readBytes().dropLast(4).toByteArray()

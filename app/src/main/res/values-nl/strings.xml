@@ -253,4 +253,6 @@
     <string name="lock_reset_keep_confirm">Opnieuw instellen</string>
     <string name="lock_try_again">Opnieuw proberen</string>
     <string name="lock_try_pin">Toch de pincode invoeren</string>
+    <string name="unplayable">Kan nu niet afgespeeld worden</string>
+    <string name="unplayable_body">Android kan deze opname nu niet lezen. Ze blijft bewaard en wordt alleen verwijderd als jij dat doet. Probeer opnieuw, ook na een herstart van de telefoon, of bewaar een kopie.</string>
 </resources>

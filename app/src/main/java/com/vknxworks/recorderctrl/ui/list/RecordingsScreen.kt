@@ -92,7 +92,9 @@ import com.vknxworks.recorderctrl.ui.transcript.RunningCard
 import com.vknxworks.recorderctrl.ui.transcript.TranscribeDialog
 import com.vknxworks.recorderctrl.ui.transcript.TranscribeOutcomeToast
 import com.vknxworks.recorderctrl.ui.transcript.startTranscribe
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun RecordingsScreen() {
@@ -184,6 +186,12 @@ fun RecordingsScreen() {
                     }
                 },
                 onRename = { renaming = r },
+                onRetry = {
+                    c.appScope.launch {
+                        c.recordings.retry()
+                        if (c.recordings.list.value.any { it.id == r.id && !it.playable }) withContext(Dispatchers.Main) { Toast.makeText(context, R.string.unplayable, Toast.LENGTH_SHORT).show() }
+                    }
+                },
                 onDelete = { deleting = r },
                 onJump = { ms -> if (!rec.active) { open = r.id; Player.playFrom(context, r, c.recordings.file(r), ms) } },
                 onEdit = { if (!rec.active) nav.navigate(EditRoute(r.id)) },
@@ -237,7 +245,7 @@ private fun RecordingCard(
     onTranscribe: () -> Unit, onTranscript: () -> Unit,
     onToggleOpen: () -> Unit, onPlay: () -> Unit, onSeek: (Long) -> Unit, onSpeed: (Float) -> Unit,
     onShare: () -> Unit, onSave: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
-    onJump: (Long) -> Unit, onEdit: () -> Unit, modifier: Modifier,
+    onJump: (Long) -> Unit, onEdit: () -> Unit, onRetry: () -> Unit, modifier: Modifier,
 ) {
     val context = LocalContext.current
     Column(
@@ -249,13 +257,13 @@ private fun RecordingCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(44.dp).clip(CtrlShapes.Control).background(if (playing) CtrlColors.Accent else CtrlColors.Raised)
-                    .clickable(enabled = canPlay, role = Role.Button, onClick = onPlay),
+                    .clickable(enabled = canPlay && r.playable, role = Role.Button, onClick = onPlay),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                     stringResource(if (playing) R.string.pause else R.string.play),
-                    tint = if (!canPlay) CtrlColors.Inactive else if (playing) CtrlColors.OnAccent else CtrlColors.Text,
+                    tint = if (!canPlay || !r.playable) CtrlColors.Inactive else if (playing) CtrlColors.OnAccent else CtrlColors.Text,
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -263,9 +271,10 @@ private fun RecordingCard(
                 Text(r.name, style = MaterialTheme.typography.titleMedium, color = CtrlColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     // Easter egg: a recording of exactly 4:20 or 13:37 gets a wink.
-                    listOf(whenText(context, r.createdAt), formatDuration(r.durationMs) + if (r.durationMs / 1000 == 260L || r.durationMs / 1000 == 817L) " 😉" else "", sizeText(context, r.sizeBytes)).joinToString(" · "),
+                    listOf(whenText(context, r.createdAt), if (!r.playable) null else formatDuration(r.durationMs) + if (r.durationMs / 1000 == 260L || r.durationMs / 1000 == 817L) " 😉" else "", sizeText(context, r.sizeBytes)).filterNotNull().joinToString(" · "),
                     style = CtrlType.Data, color = CtrlColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (!r.playable) Text(stringResource(R.string.unplayable), style = MaterialTheme.typography.bodySmall, color = CtrlColors.Error)
             }
             if (hasTranscript) {
                 Spacer(Modifier.width(8.dp))
@@ -277,27 +286,34 @@ private fun RecordingCard(
         }
         if (running != null) RunningCard(running.progress)
         if (expanded) {
-            var dragging by remember { mutableStateOf(false) }
-            var dragValue by remember { mutableFloatStateOf(0f) }
-            val dur = r.durationMs.coerceAtLeast(1)
-            Slider(
-                value = if (dragging) dragValue else (position.toFloat() / dur).coerceIn(0f, 1f),
-                onValueChange = { dragging = true; dragValue = it },
-                onValueChangeFinished = { onSeek((dragValue * dur).toLong()); dragging = false },
-                colors = SliderDefaults.colors(thumbColor = CtrlColors.Accent, activeTrackColor = CtrlColors.Accent, inactiveTrackColor = CtrlColors.Raised),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    formatDuration(if (dragging) (dragValue * dur).toLong() else position) + " / " + formatDuration(r.durationMs),
-                    style = CtrlType.Data, color = CtrlColors.Muted, modifier = Modifier.weight(1f),
+            if (r.playable) {
+                var dragging by remember { mutableStateOf(false) }
+                var dragValue by remember { mutableFloatStateOf(0f) }
+                val dur = r.durationMs.coerceAtLeast(1)
+                Slider(
+                    value = if (dragging) dragValue else (position.toFloat() / dur).coerceIn(0f, 1f),
+                    onValueChange = { dragging = true; dragValue = it },
+                    onValueChangeFinished = { onSeek((dragValue * dur).toLong()); dragging = false },
+                    colors = SliderDefaults.colors(thumbColor = CtrlColors.Accent, activeTrackColor = CtrlColors.Accent, inactiveTrackColor = CtrlColors.Raised),
                 )
-                Box(
-                    Modifier.clip(CtrlShapes.Chip).border(1.dp, CtrlColors.ControlOutline, CtrlShapes.Chip)
-                        .clickable { onSpeed(SPEEDS[(SPEEDS.indexOf(speed).coerceAtLeast(0) + 1) % SPEEDS.size]) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                ) { Text(stringResource(R.string.speed_x, speed.toString().removeSuffix(".0")), style = CtrlType.LabelStrong, color = CtrlColors.Text) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        formatDuration(if (dragging) (dragValue * dur).toLong() else position) + " / " + formatDuration(r.durationMs),
+                        style = CtrlType.Data, color = CtrlColors.Muted, modifier = Modifier.weight(1f),
+                    )
+                    Box(
+                        Modifier.clip(CtrlShapes.Chip).border(1.dp, CtrlColors.ControlOutline, CtrlShapes.Chip)
+                            .clickable { onSpeed(SPEEDS[(SPEEDS.indexOf(speed).coerceAtLeast(0) + 1) % SPEEDS.size]) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) { Text(stringResource(R.string.speed_x, speed.toString().removeSuffix(".0")), style = CtrlType.LabelStrong, color = CtrlColors.Text) }
+                }
+            } else {
+                Text(stringResource(R.string.unplayable_body), style = MaterialTheme.typography.bodyMedium, color = CtrlColors.Muted)
+                CtrlSecondaryButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.lock_try_again), style = MaterialTheme.typography.titleSmall)
+                }
             }
-            if (r.bookmarks.isNotEmpty()) {
+            if (r.playable && r.bookmarks.isNotEmpty()) {
                 // Bookmarks set while recording: tap one to play from there.
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -318,11 +334,11 @@ private fun RecordingCard(
                 CtrlSquareButton(Icons.Outlined.Share, stringResource(R.string.share), onClick = onShare)
                 CtrlSquareButton(Icons.Outlined.SaveAlt, stringResource(R.string.save_copy), onClick = onSave)
                 CtrlSquareButton(Icons.Outlined.Edit, stringResource(R.string.rename), onClick = onRename)
-                CtrlSquareButton(Icons.Outlined.ContentCut, stringResource(R.string.edit_title), onClick = onEdit, enabled = canPlay)
+                CtrlSquareButton(Icons.Outlined.ContentCut, stringResource(R.string.edit_title), onClick = onEdit, enabled = canPlay && r.playable)
                 Spacer(Modifier.weight(1f))
                 CtrlSquareButton(Icons.Outlined.Delete, stringResource(R.string.delete), onClick = onDelete, tint = CtrlColors.Error)
             }
-            if (running == null) {
+            if (running == null && (r.playable || hasTranscript)) {
                 CtrlSecondaryButton(onClick = if (hasTranscript) onTranscript else onTranscribe, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Subtitles, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
