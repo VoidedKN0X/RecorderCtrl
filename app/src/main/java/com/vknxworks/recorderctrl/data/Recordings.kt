@@ -40,6 +40,7 @@ data class Recording(
  */
 class Recordings(private val context: Context, private val keys: DataKeyStore) {
     private val lock = Any()
+    private var cleared = 0
     private val _list = MutableStateFlow<List<Recording>>(emptyList())
     val list: StateFlow<List<Recording>> = _list
     private val _loaded = MutableStateFlow(false)
@@ -121,8 +122,13 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
     suspend fun add(part: File, name: String, createdAt: Long, bookmarks: List<Long> = emptyList(), stopped: Boolean = true): Recording? = withContext(Dispatchers.IO) {
         val target = synchronized(lock) { parts.finish(part, stopped) } ?: return@withContext null
         val r = measured(Recording(createdAt, target.name, name, createdAt, 0L, target.length(), mimeOf(target.name), bookmarks.distinct().sorted()))
-        change { it.filter { x -> x.file != r.file } + r }
-        r
+        // Not when everything was deleted meanwhile ("Forgot PIN?").
+        var there = false
+        change { l ->
+            there = target.isFile
+            if (there) l.filter { x -> x.file != r.file } + r else l
+        }
+        r.takeIf { there }
     }
 
     /**
@@ -131,11 +137,17 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
      */
     suspend fun edit(r: Recording, mode: com.vknxworks.recorderctrl.edit.EditMath.Mode, startMs: Long, endMs: Long, name: String): Recording? =
         withContext(Dispatchers.IO) {
+            val before = synchronized(lock) { cleared }
             val now = System.currentTimeMillis().coerceAtLeast(r.createdAt + 1)
             val part = newPartFile(r.file.substringAfterLast('.', "m4a"), now)
             try {
                 com.vknxworks.recorderctrl.edit.AudioEditor.edit(file(r), part, mode, startMs, endMs)
             } catch (e: Exception) {
+                part.delete()
+                return@withContext null
+            }
+            // A part of a recording never comes back after everything was deleted.
+            if (synchronized(lock) { cleared } != before) {
                 part.delete()
                 return@withContext null
             }
@@ -180,6 +192,7 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
 
     /** Removes everything, transcripts included ("Forgot PIN"). False when a file stayed. */
     suspend fun deleteAll(): Boolean = withContext(Dispatchers.IO) {
+        synchronized(lock) { cleared++ }
         synchronized(Transcripts.fileLock) { dir.listFiles().orEmpty().forEach { it.delete() } }
         val names = synchronized(lock) {
             if (!index.deleteAll()) return@synchronized false

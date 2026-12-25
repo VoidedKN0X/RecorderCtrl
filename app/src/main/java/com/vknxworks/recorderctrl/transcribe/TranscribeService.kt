@@ -166,6 +166,7 @@ class TranscribeService : Service() {
                 segments = segments,
             )
             return if (c.transcripts.save(t)) TranscribeOutcome.Done(r.id, segments.size)
+            else if (c.recordings.list.value.none { it.id == r.id }) TranscribeOutcome.Cancelled(r.id)
             else TranscribeOutcome.Failed(r.id, TranscribeError.FAILED)
         } finally {
             session = null

@@ -44,6 +44,7 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
      * thread; the data key is fetched (or made) here too, never on the main thread.
      */
     suspend fun load() = withContext(Dispatchers.IO) {
+        val before = synchronized(fileLock) { cleared }
         val dir = recordings.dir
         runCatching { restoreAside(dir) }
         val map = HashMap<String, String>()
@@ -55,8 +56,12 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
                 val t = read(f, migrate = true) { bad.add(name) }
                 if (t != null) map[name] = t.fullText
             }
-        _search.value = map
-        _unreadable.value = bad
+        synchronized(fileLock) {
+            // Everything was deleted meanwhile.
+            if (cleared != before) return@synchronized
+            _search.value = map
+            _unreadable.value = bad
+        }
     }
 
     /** Tries the transcripts that couldn't be opened again. */
@@ -126,13 +131,20 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
             delay(pause)
             if (pause > 0) keys.reset()
             if (saveNow(t)) return true
+            // Deleted meanwhile: there is nothing left to save it for.
+            if (!has(t.recording)) return false
         }
         return false
     }
 
+    /** The recording is still there. */
+    private fun has(recordingFile: String) = File(recordings.dir, recordingFile).isFile
+
     private suspend fun saveNow(t: Transcript): Boolean = withContext(Dispatchers.IO) {
-        val ok = synchronized(fileLock) {
+        synchronized(fileLock) {
             val base = fileFor(t.recording)
+            // Looked at under the lock that deleting takes: a transcript never stays behind without its recording.
+            if (!has(t.recording)) return@synchronized false
             val plain = runCatching { json.encodeToString(Transcript.serializer(), t).toByteArray(Charsets.UTF_8) }.getOrNull()
                 ?: return@synchronized false
             val bytes = keys.sealNew(plain) ?: return@synchronized false
@@ -144,17 +156,14 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
             try {
                 out.write(bytes)
                 f.finishWrite(out)
-                true
             } catch (e: Exception) {
                 f.failWrite(out)
-                false
+                return@synchronized false
             }
-        }
-        if (ok) {
             _search.update { it + (t.recording to t.fullText) }
             _unreadable.update { it - t.recording }
+            true
         }
-        ok
     }
 
     /** Moves a transcript file out of the way without deleting it (or an earlier one set aside). False when that fails. */
@@ -173,10 +182,14 @@ class Transcripts(private val recordings: Recordings, private val keys: DataKeyS
         _unreadable.update { it - recordingFile }
     }
 
-    fun clear() {
+    /** After [Recordings.deleteAll]: nothing of them stays in memory either. */
+    fun clear() = synchronized(fileLock) {
+        cleared++
         _search.value = emptyMap()
         _unreadable.value = emptySet()
     }
+
+    private var cleared = 0
 
     companion object {
         const val SUFFIX = ".transcript.json"

@@ -4,6 +4,17 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.8 (2026-12-26)
+
+CHECKED_LINE
+
+### Fixed
+- **A deleted transcript doesn't come back.** When you deleted a recording, or everything with "Forgot PIN?", just while its transcript was being saved, the transcript stayed on the phone. It is dropped now.
+- A trimmed copy that was still being made during "Forgot PIN?" is deleted too.
+
+### Security
+- "Forgot PIN?" also deletes the key that the names and transcripts were encrypted with, and only counts when all of it is gone.
+
 ## v0.14.7 (2026-12-25)
 
 Checked before this release was published, on a Samsung Galaxy S9 with test builds shrunk like the released ones, without internet and without a crash. **The part that reads the real microphone was not run on a phone:** instead of it, the lossless recorder got made-up sound that counts up, so that a missing piece shows. Whether the last word before Stop or Pause is there now wasn't heard. **With taps, as you would do it:** Record, Pause, Resume and Stop gave one recording of the right length that opened, with everything up to the pause and up to the end in it and nothing missing in between. After Stop was tapped twice, the recording was saved once, and a new one that was started afterwards went on until its own Stop. After the quality was set to Lossless, exported settings held that. The app lock was turned off and on again. **With test commands, because taps weren't quick enough to come while a recording is being saved,** and with a simpler made-up recorder: Stop and Record right after each other, and Pause and Stop twice; each recording was saved once. **Also seen:** a lossless file that was cut off, with three seconds in it of which only one was marked as written, was listed as one second long by 0.14.6 and as three by this version. A recording that 0.14.6 already listed too short keeps that length. Updating from 0.14.6 with the app lock on kept the recordings and their bookmarks. **Only read in the code or in automatic tests:** storage that hangs, another app that asks for a recording, and exporting the settings after Android ended RecorderCtrl.

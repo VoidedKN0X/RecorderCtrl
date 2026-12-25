@@ -4,6 +4,7 @@ import java.io.IOException
 import android.content.Context
 import com.vknxworks.recorderctrl.data.Recordings
 import com.vknxworks.recorderctrl.data.Transcripts
+import com.vknxworks.recorderctrl.data.forgetSealed
 import com.vknxworks.recorderctrl.data.crypto.DataKeyStore
 import com.vknxworks.recorderctrl.data.crypto.KeystoreWrapper
 import com.vknxworks.recorderctrl.data.lock.LockVault
@@ -115,8 +116,11 @@ class AppContainer(val context: Context) {
         Player.stop()
         TranscribeService.cancel(context)
         // Something stayed: the lock stays too.
-        if (!recordings.deleteAll()) return false
-        transcripts.clear()
+        val deleted = forgetSealed(dataKeys, {
+            if (!recordings.deleteAll()) throw IOException("a file stayed")
+            transcripts.clear()
+        })
+        if (!deleted) return false
         // The lock last; when that can't be saved it stays on.
         try {
             vault.disable()
