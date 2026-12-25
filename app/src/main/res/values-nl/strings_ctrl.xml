@@ -55,6 +55,8 @@
     <string name="lock_pin_too_easy">Te makkelijk te raden. Probeer een minder voor de hand liggende pincode.</string>
     <string name="lock_pin_mismatch">De pincodes kwamen niet overeen. Begin opnieuw.</string>
     <string name="lock_save_failed">De pincode kon niet bewaard worden. Probeer opnieuw.</string>
+    <string name="lock_off_failed">De vergrendeling kon niet worden uitgezet en staat nog aan. Probeer het opnieuw.</string>
+    <string name="lock_erase_failed">De app-vergrendeling staat nog aan: iets kon niet verwijderd worden. Probeer het opnieuw, of wis de opslag van RecorderCtrl in de instellingen van Android.</string>
     <string name="lock_ok">OK</string>
     <string name="lock_next">Volgende</string>
     <string name="lock_done">Klaar</string>

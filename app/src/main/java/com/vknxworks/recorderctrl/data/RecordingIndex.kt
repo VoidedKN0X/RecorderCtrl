@@ -71,13 +71,15 @@ class RecordingIndex(private val dir: File, private val keys: DataKeyStore) {
         return !pending
     }
 
-    /** "Forgot PIN?" and the like: every index goes, also the ones that can't be opened. */
-    fun deleteAll() {
+    /** "Forgot PIN?" and the like: every index goes, also the ones that can't be opened. False when one stayed. */
+    fun deleteAll(): Boolean {
         file.delete()
         File(dir, "$NAME.tmp").delete()
         asides().forEach { it.delete() }
+        if (file.exists() || File(dir, "$NAME.tmp").exists() || asides().isNotEmpty()) return false
         shut = false
         pending = false
+        return true
     }
 
     private fun decode(bytes: ByteArray): List<Recording>? {

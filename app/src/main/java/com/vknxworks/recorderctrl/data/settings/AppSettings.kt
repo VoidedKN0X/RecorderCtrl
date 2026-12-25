@@ -5,8 +5,6 @@ import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.vknxworks.recorderctrl.R
@@ -14,12 +12,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.File
 import java.io.IOException
 
-val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = "recorderctrl")
+private val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = "recorderctrl")
 
 /** How recordings are saved. */
 enum class Quality(@StringRes val label: Int, @StringRes val detail: Int) {
@@ -98,14 +96,20 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         val nameInControls = booleanPreferencesKey("name_in_controls")
     }
 
-    private val prefs: Flow<Preferences> = context.appDataStore.data.catch { e ->
-        if (e is IOException) emit(emptyPreferences()) else throw e
+    /** The settings file. While it can't be read, nothing is transcribed by itself and no name shows on the lock screen. */
+    val safe = SafePrefs(context.appDataStore, File(context.filesDir, "datastore/recorderctrl.preferences_pb")) {
+        it[K.hideScreenshots] = true
+        it[K.hideRecents] = true
+        it[K.autoTranscribe] = false
+        it[K.nameInControls] = false
     }
 
-    private val current = MutableStateFlow(AppSettings())
+    private val prefs: Flow<Preferences> = safe.dataOrCautious
+
+    private val current = MutableStateFlow(safe.cautious.toSettings())
     private val read = MutableStateFlow(false)
 
-    /** The settings; the defaults until the saved ones have been read (see [loaded]). */
+    /** The settings; the cautious ones ([safe]) until the saved ones have been read (see [loaded]). */
     val settings: StateFlow<AppSettings> = current
 
     /**
@@ -138,10 +142,10 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
         nameInControls = this[K.nameInControls] ?: false,
     )
 
-    /** Saves a change. If the phone's storage fails, the change is dropped instead of closing the app. */
-    suspend fun update(transform: (AppSettings) -> AppSettings) {
+    /** Saves a change. False when that isn't possible: then nothing changed. */
+    suspend fun update(transform: (AppSettings) -> AppSettings): Boolean {
         try {
-            context.appDataStore.edit { p ->
+            safe.edit { p ->
                 val s = transform(p.toSettings())
                 p[K.quality] = s.quality.name
                 p[K.stereo] = s.stereo
@@ -156,8 +160,10 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope) {
                 p[K.autoTranscribe] = s.autoTranscribe
                 p[K.nameInControls] = s.nameInControls
             }
-        } catch (e: IOException) {
-            // Nothing to do: the settings stay as they were.
+            return true
+        } catch (_: IOException) {
+            // The settings stay as they were.
+            return false
         }
     }
 }

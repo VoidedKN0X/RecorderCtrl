@@ -1,5 +1,6 @@
 package com.vknxworks.recorderctrl
 
+import java.io.IOException
 import android.content.Context
 import com.vknxworks.recorderctrl.data.Recordings
 import com.vknxworks.recorderctrl.data.Transcripts
@@ -103,15 +104,27 @@ class AppContainer(val context: Context) {
      * "Forgot PIN?": the PIN can't be recovered, and skipping it would make the lock pointless, so every
      * recording and setting is deleted and the lock turned off.
      */
-    suspend fun forgetEverything() {
+    suspend fun forgetEverything(): Boolean {
+        // First: when this fails, nothing else has gone and the lock stays on.
+        try {
+            settings.safe.wipe()
+        } catch (_: IOException) {
+            return false
+        }
         if (RecorderService.state.value.active) RecorderService.send(context, RecorderService.ACTION_DISCARD)
         Player.stop()
         TranscribeService.cancel(context)
-        recordings.deleteAll()
+        // Something stayed: the lock stays too.
+        if (!recordings.deleteAll()) return false
         transcripts.clear()
-        settings.update { AppSettings() }
-        vault.disable()
+        // The lock last; when that can't be saved it stays on.
+        try {
+            vault.disable()
+        } catch (_: java.io.IOException) {
+            return false
+        }
         AppLock.markUnlocked()
+        return true
     }
 
     fun onLocked() {

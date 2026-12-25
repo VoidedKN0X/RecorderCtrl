@@ -48,6 +48,10 @@ fun BackupGroup() {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
+            if (c.settings.safe.unreadable.value) {
+                Toast.makeText(context, R.string.settings_file_unreadable, Toast.LENGTH_LONG).show()
+                return@launch
+            }
             val ok = try {
                 val text = SettingsBackups.export(c.settings.settings.value, BuildConfig.VERSION_NAME, OffsetDateTime.now().toString())
                 withContext(Dispatchers.IO) {
@@ -80,7 +84,8 @@ fun BackupGroup() {
                         out.toString(Charsets.UTF_8.name())
                     } ?: throw IOException()
                 }
-                pending = withContext(Dispatchers.Default) { SettingsBackups.parse(text) }
+                if (c.settings.safe.unreadable.value) Toast.makeText(context, R.string.settings_file_unreadable, Toast.LENGTH_LONG).show()
+                else pending = withContext(Dispatchers.Default) { SettingsBackups.parse(text) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupFormatException) {
@@ -123,7 +128,10 @@ fun BackupGroup() {
             scope.launch {
                 // Applied to the settings as they are at that moment, so a change made meanwhile isn't lost.
                 var auto = false
-                c.settings.update { SettingsBackups.apply(b, it).also { s -> auto = s.autoTranscribe } }
+                if (!c.settings.update { SettingsBackups.apply(b, it).also { s -> auto = s.autoTranscribe } }) {
+                    Toast.makeText(context, R.string.settings_unreadable_failed, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
                 if (auto) com.vknxworks.recorderctrl.transcribe.AutoTranscribe.schedule(context, on = true)
                 else com.vknxworks.recorderctrl.transcribe.AutoTranscribe.cancel(context)
                 Toast.makeText(context, R.string.backup_restored, Toast.LENGTH_LONG).show()

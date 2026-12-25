@@ -255,4 +255,14 @@
     <string name="lock_try_pin">Toch de pincode invoeren</string>
     <string name="unplayable">Kan nu niet afgespeeld worden</string>
     <string name="unplayable_body">Android kan deze opname nu niet lezen. Ze blijft bewaard en wordt alleen verwijderd als jij dat doet. Probeer opnieuw, ook na een herstart van de telefoon, of bewaar een kopie.</string>
+    <string name="settings_file_unreadable">Kan nu niet: je instellingen kunnen niet gelezen worden. Open de app opnieuw om het nog eens te proberen of opnieuw te beginnen.</string>
+    <string name="settings_unreadable">Je instellingen kunnen niet gelezen worden</string>
+    <string name="settings_unreadable_body">Het bestand met je instellingen is beschadigd of leeg. Er is niets gewijzigd. Zolang het niet gelezen kan worden, gelden de standaardinstellingen, met alles wat iets verbergt of beschermt ingeschakeld, en worden wijzigingen van instellingen niet bewaard.</string>
+    <string name="settings_unreadable_try_again">Opnieuw proberen</string>
+    <string name="settings_unreadable_start_over">Opnieuw beginnen</string>
+    <string name="settings_unreadable_still">De instellingen kunnen nog steeds niet gelezen worden.</string>
+    <string name="settings_unreadable_sure">Opnieuw beginnen met de standaardinstellingen?</string>
+    <string name="settings_unreadable_sure_body">Je moet je eigen instellingen opnieuw maken. Opties zoals \"Verbergen in screenshots\" staan dan uit. Het beschadigde bestand wordt bewaard.</string>
+    <string name="settings_unreadable_back">Terug</string>
+    <string name="settings_unreadable_failed">Dat is niet gelukt.</string>
 </resources>

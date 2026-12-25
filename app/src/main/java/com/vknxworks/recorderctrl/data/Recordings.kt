@@ -178,14 +178,16 @@ class Recordings(private val context: Context, private val keys: DataKeyStore) {
         }.getOrNull()
     }
 
-    /** Removes everything, transcripts included ("Forgot PIN"). */
-    suspend fun deleteAll() = withContext(Dispatchers.IO) {
+    /** Removes everything, transcripts included ("Forgot PIN"). False when a file stayed. */
+    suspend fun deleteAll(): Boolean = withContext(Dispatchers.IO) {
         synchronized(Transcripts.fileLock) { dir.listFiles().orEmpty().forEach { it.delete() } }
-        synchronized(lock) {
-            index.deleteAll()
+        val names = synchronized(lock) {
+            if (!index.deleteAll()) return@synchronized false
             _list.value = emptyList()
             _namesUnreadable.value = false
+            true
         }
+        names && dir.listFiles().isNullOrEmpty()
     }
 
     companion object {

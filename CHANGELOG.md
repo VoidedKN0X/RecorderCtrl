@@ -4,6 +4,16 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.6 (2026-12-25)
+
+Checked before this release was published, on a Samsung Galaxy S9 with test builds shrunk like the released ones and made-up sound files, without the microphone, without internet and without a crash: updating from 0.14.5 with the app lock on, where the recording, its name and its bookmarks stayed; turning the lock off and on again; damaged settings, which 0.14.5 silently replaced by the standard ones and this version says and keeps, with "Try again" and "Start over"; a damaged lock file, where the PIN still worked; and "Forgot PIN?" to the end. **Only in automatic tests:** a full storage, a lock that can't be turned off or reset because nothing can be saved, and both lock files damaged. **Not tried:** a real recording and a real fingerprint.
+
+### Fixed
+- **Settings that can't be read are no longer taken for the standard ones.** RecorderCtrl says so and lets you try again or start over. Until then RecorderCtrl hides itself in screenshots and recent apps, transcribes nothing by itself, and shows no name of a recording on the lock screen, and nothing is written over the damaged file.
+- **A damaged lock file no longer turns the app lock off.** RecorderCtrl keeps a second copy, and your PIN is checked with that. If both can't be read, the app stays locked.
+- "Forgot PIN?" only turns the app lock off once everything it deletes is gone from the phone, the names and bookmarks of your recordings too. When something can't be deleted, the lock stays on and RecorderCtrl says so.
+- Turning the app lock off only counts once that is saved. When it can't be, the lock stays on, your PIN keeps working and RecorderCtrl says so.
+
 ## v0.14.5 (2026-12-25)
 
 Checked before this release was published, on a Samsung Galaxy S9 with test builds shrunk like the released ones. The microphone was never used: the recordings were made-up silent files, and Android's media reader was made to fail. With 0.14.4 a finished recording and a cut-off one were gone then. This version kept them and showed them in the list, and once the reader worked they had their length and one was played. Also tried: a cut-off recording with the file name of another one, one without any sound at two starts, deleting one by hand while it can't be played, saving a copy of one, a new name given while the names couldn't be opened, and the update with the app lock on. Not tried: a real recording that Android can't read.

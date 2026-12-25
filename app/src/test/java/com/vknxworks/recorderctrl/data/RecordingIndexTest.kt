@@ -145,4 +145,22 @@ class RecordingIndexTest {
         assertTrue(index.write(list))
         assertArrayEquals(bad, asides().single().readBytes())
     }
+
+    /** "Forgot PIN?" must not take the lock off while names or bookmarks are still there. */
+    @Test fun deletingAllSaysWhenSomethingStayed() {
+        named()
+        val aside = File(dir, "recordings.json.unreadable-1").apply { mkdir(); File(this, "x").writeText("in the way") }
+        val index = start().first
+        assertTrue("a folder isn't one of them", index.deleteAll())
+        named()
+        assertTrue(aside.deleteRecursively())
+        assertTrue(dir.setWritable(false))
+        try {
+            assertFalse("the folder can still be written to", runCatching { File(dir, "x").createNewFile() }.getOrDefault(false))
+            assertFalse(index.deleteAll())
+        } finally { dir.setWritable(true) }
+        assertTrue(file.exists())
+        assertTrue(index.deleteAll())
+        assertFalse(file.exists())
+    }
 }

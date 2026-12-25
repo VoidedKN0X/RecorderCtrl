@@ -1,5 +1,7 @@
 package com.vknxworks.recorderctrl
 
+import com.vknxworks.recorderctrl.ui.lock.AppLock
+import com.vknxworks.recorderctrl.ui.components.SettingsNotice
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -47,7 +49,12 @@ class MainActivity : ComponentActivity() {
         // Hidden from screenshots until the saved settings say otherwise, and no frame drawn before they're in.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val firstFrame = FirstFrameGate(this)
-        setContent { CtrlWindow(this, onSettingsShown = { firstFrame.ready = true }) { AppRoot() } }
+        setContent {
+            CtrlWindow(this, onSettingsShown = { firstFrame.ready = true }) {
+                AppRoot()
+                if (AppLock.request == null) SettingsNotice(container.settings.safe)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
