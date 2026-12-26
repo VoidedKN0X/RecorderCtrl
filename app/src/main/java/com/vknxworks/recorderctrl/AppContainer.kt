@@ -8,7 +8,6 @@ import com.vknxworks.recorderctrl.data.forgetSealed
 import com.vknxworks.recorderctrl.data.crypto.DataKeyStore
 import com.vknxworks.recorderctrl.data.crypto.KeystoreWrapper
 import com.vknxworks.recorderctrl.data.lock.LockVault
-import com.vknxworks.recorderctrl.data.settings.AppSettings
 import com.vknxworks.recorderctrl.data.settings.SettingsRepository
 import com.vknxworks.recorderctrl.record.Player
 import com.vknxworks.recorderctrl.record.RecorderService
@@ -90,9 +89,8 @@ class AppContainer(val context: Context) {
         withContext(Dispatchers.Default) { vault.setUp(pin) }
     }
 
-    fun disableLock() {
-        vault.disable()
-    }
+    /** After the PIN was confirmed. Nothing is sealed with the lock here. Throws, still on, when it can't or the app locked. */
+    fun disableLock() = vault.turnOff()
 
     /**
      * The key behind the PIN can't be used any more and the fingerprint doesn't open the lock either. Unlike "Forgot

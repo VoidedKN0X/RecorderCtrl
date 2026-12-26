@@ -4,6 +4,21 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.9 (2026-12-26)
+
+CHECKED_LINE
+
+### Changed
+- **Turning on fingerprint unlock asks for your PIN first.** That way nobody can add their own finger while the app happens to be open. If it is on already, nothing changes.
+
+### Fixed
+- Turning the lock off is refused when the app locks at that same moment.
+- Back and Cancel no longer leave a PIN page while your PIN is being checked or saved. The page says "Saving…" meanwhile.
+- The PIN keys no longer move when a longer message comes or goes.
+- With the phone on its side, the PIN keys are beside the title. Before, some or all of them were below the edge of the screen.
+- The message when "Forgot PIN?" couldn't delete everything is short enough to be read whole.
+- After a wrong PIN, some of the keys you had pressed lost their background.
+
 ## v0.14.8 (2026-12-26)
 
 Checked before this release was published, on a Samsung Galaxy S9, with made-up sound and made-up transcripts, in test copies shrunk like the released ones, without internet and without a crash. **By tapping:** typing the PIN after updating from 0.14.7, and turning the app lock off and on again. A recording deleted while its transcript was still being saved: 0.14.7 left the transcript on the phone, this version leaves nothing. "Forgot PIN?" while a trimmed copy was still being made: recordings, transcripts and key were gone, and still were after the trim had ended; a recording made after that stayed after a restart. An ordinary trim arrived in the list with the right length, and its original stayed. **With test commands:** saving the transcripts, and slowing down the saving and that one trim so that there was time to tap. A transcript that 0.14.7 left behind isn't cleaned up yet. **Not seen:** the real microphone, a real fingerprint, the reset with a real screen lock, a full phone, and the phone switching off during those seconds.
