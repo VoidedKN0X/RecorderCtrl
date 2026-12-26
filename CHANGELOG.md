@@ -6,7 +6,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ## v0.14.8 (2026-12-26)
 
-CHECKED_LINE
+Checked before this release was published, on a Samsung Galaxy S9, with made-up sound and made-up transcripts, in test copies shrunk like the released ones, without internet and without a crash. **By tapping:** typing the PIN after updating from 0.14.7, and turning the app lock off and on again. A recording deleted while its transcript was still being saved: 0.14.7 left the transcript on the phone, this version leaves nothing. "Forgot PIN?" while a trimmed copy was still being made: recordings, transcripts and key were gone, and still were after the trim had ended; a recording made after that stayed after a restart. An ordinary trim arrived in the list with the right length, and its original stayed. **With test commands:** saving the transcripts, and slowing down the saving and that one trim so that there was time to tap. A transcript that 0.14.7 left behind isn't cleaned up yet. **Not seen:** the real microphone, a real fingerprint, the reset with a real screen lock, a full phone, and the phone switching off during those seconds.
 
 ### Fixed
 - **A deleted transcript doesn't come back.** When you deleted a recording, or everything with "Forgot PIN?", just while its transcript was being saved, the transcript stayed on the phone. It is dropped now.
