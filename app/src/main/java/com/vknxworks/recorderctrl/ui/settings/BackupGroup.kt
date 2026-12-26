@@ -49,6 +49,7 @@ fun BackupGroup() {
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val own = c.settings.known() ?: run {
+                withContext(Dispatchers.IO) { com.vknxworks.recorderctrl.data.ChosenFile.deleteIfEmpty(context.contentResolver, uri) }
                 Toast.makeText(context, R.string.settings_file_unreadable, Toast.LENGTH_LONG).show()
                 return@launch
             }
