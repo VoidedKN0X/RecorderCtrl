@@ -20,6 +20,7 @@ CHECKED_LINE
 - After a wrong PIN, some of the keys you had pressed lost their background.
 - When your settings can't be read, saving them to a file says so and leaves no empty file behind.
 - With large text, long texts in the settings are no longer cut off with dots.
+- In Settings, two different rows were both called "Microphone" (not in Dutch). The one for how the sound is processed is now "Microphone mode".
 
 ## v0.14.8 (2026-12-26)
 

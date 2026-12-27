@@ -73,7 +73,7 @@
     <string name="quality_opus_sub">Opus .ogg, etwa 30 MB pro Stunde</string>
     <string name="stereo">Stereo</string>
     <string name="stereo_sub">Nutzt zwei Mikrofone, wenn das Smartphone sie hat; Dateien sind etwa doppelt so groß</string>
-    <string name="mic_processing">Mikrofon</string>
+    <string name="mic_processing">Mikrofonmodus</string>
     <string name="source_standard">Standard</string>
     <string name="source_standard_sub">Der normale Aufnahmeklang des Smartphones</string>
     <string name="source_voice">Stimme</string>
