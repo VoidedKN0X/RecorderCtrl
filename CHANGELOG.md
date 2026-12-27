@@ -12,6 +12,7 @@ CHECKED_LINE
 - **Turning on fingerprint unlock asks for your PIN first.** That way nobody can add their own finger while the app happens to be open. If it is on already, nothing changes.
 
 ### Fixed
+- **A transcript is also saved when Android closes RecorderCtrl while you choose the file.** Before, an empty file was then written, also over an older one, and the app said "Saved". Found by reading the code.
 - Turning the lock off is refused when the app locks at that same moment.
 - Back and Cancel no longer leave a PIN page while your PIN is being checked or saved. The page says "Saving…" meanwhile.
 - The PIN keys no longer move when a longer message comes or goes.

@@ -1,5 +1,8 @@
 package com.vknxworks.recorderctrl.ui.transcript
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import com.vknxworks.recorderctrl.data.ChosenFile
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -87,6 +90,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** How long a chosen file waits for the recordings to be read. */
+private const val READ_MS = 15_000L
+
 /**
  * A recording's transcript: a player at the top, then every line with its time. Tapping a line plays the recording
  * from there; the line being played is highlighted. Export saves it as .txt or .srt through the system's file picker.
@@ -115,17 +121,24 @@ fun TranscriptScreen(recordingId: Long) {
     }
 
     fun saved(ok: Boolean) = Toast.makeText(context, context.getString(if (ok) R.string.export_saved else R.string.export_failed), Toast.LENGTH_SHORT).show()
-    fun writer(text: () -> String) = { uri: Uri? ->
+    fun writer(text: (List<Segment>) -> String) = { uri: Uri? ->
         if (uri != null) scope.launch {
+            // Android can end RecorderCtrl behind its file page: then the recordings are only being read now.
+            val lines = (transcript ?: withTimeoutOrNull(READ_MS) {
+                c.recordings.loaded.first { it }
+                c.recordings.list.value.firstOrNull { it.id == recordingId }?.let { c.transcripts.get(it) }
+            })?.segments
             val ok = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text().toByteArray(Charsets.UTF_8)) } != null }.getOrDefault(false)
+                // No transcript is never written as an empty one.
+                if (lines == null) ChosenFile.deleteIfEmpty(context.contentResolver, uri)
+                lines != null && runCatching { ChosenFile.write(context.contentResolver, uri) { it.write(text(lines).toByteArray(Charsets.UTF_8)) } }.isSuccess
             }
             saved(ok)
         }
         Unit
     }
-    val txtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain"), writer { TranscriptWriter.toTxt(transcript?.segments.orEmpty()) })
-    val srtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip"), writer { TranscriptWriter.toSrt(transcript?.segments.orEmpty()) })
+    val txtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain"), writer { TranscriptWriter.toTxt(it) })
+    val srtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip"), writer { TranscriptWriter.toSrt(it) })
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(r?.name ?: stringResource(R.string.transcript)) {

@@ -56,7 +56,7 @@ fun BackupGroup() {
             val ok = try {
                 val text = SettingsBackups.export(own, BuildConfig.VERSION_NAME, OffsetDateTime.now().toString())
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } ?: throw IOException()
+                    com.vknxworks.recorderctrl.data.ChosenFile.write(context.contentResolver, uri) { it.write(text.toByteArray(Charsets.UTF_8)) }
                 }
                 true
             } catch (e: CancellationException) {
