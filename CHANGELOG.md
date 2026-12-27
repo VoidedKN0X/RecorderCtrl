@@ -4,7 +4,7 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
-## v0.14.9 (2026-12-26)
+## v0.14.9 (2026-12-27)
 
 CHECKED_LINE
 
@@ -12,7 +12,7 @@ CHECKED_LINE
 - **Turning on fingerprint unlock asks for your PIN first.** That way nobody can add their own finger while the app happens to be open. If it is on already, nothing changes.
 
 ### Fixed
-- **A transcript is also saved when Android closes RecorderCtrl while you choose the file.** Before, an empty file was then written, also over an older one, and the app said "Saved". Found by reading the code.
+- **A transcript that can't be read any more no longer empties the file you save it to.** When Android had closed RecorderCtrl while you chose the file, and the recording was gone, the older file you picked was left empty and the app said "Saved". Now the older file stays as it is, a new one isn't left behind, and the app says that it couldn't save.
 - Turning the lock off is refused when the app locks at that same moment.
 - Back and Cancel no longer leave a PIN page while your PIN is being checked or saved. The page says "Saving…" meanwhile.
 - The PIN keys no longer move when a longer message comes or goes.
