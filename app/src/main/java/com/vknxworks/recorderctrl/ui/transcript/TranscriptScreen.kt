@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -175,7 +177,7 @@ fun TranscriptScreen(recordingId: Long) {
 
     if (menu && r != null) {
         CtrlBottomSheet(onDismissRequest = { menu = false }) {
-            Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
                 val base = Recordings.safeName(r.name)
                 GroupRow(stringResource(R.string.export_txt), icon = Icons.Outlined.Description, onClick = {
                     menu = false

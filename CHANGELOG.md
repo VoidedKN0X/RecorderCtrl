@@ -4,6 +4,15 @@ What changed in each RecorderCtrl release. Every release on the [Releases page](
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.14.10 (2026-12-31)
+
+### Fixed
+- **With large text or the phone on its side, a question uses more of the screen and scrolls as a whole,** so that a long one can be read to its end. Buttons that don't fit beside each other stand under each other.
+- **With the phone on its side, the menu of a transcript scrolls to its last line.**
+- With large text, titles get more lines instead of ending in dots.
+- **A question with a field stays above the keyboard.** With the keyboard open, its buttons were behind it, with large text and with the phone on its side.
+- While a list is open at the bottom of the screen, the letters of the status bar follow a change between light and dark.
+
 ## v0.14.9 (2026-12-27)
 
 Checked before this release was published, with test builds shrunk like the released ones, without internet, with made-up recordings and transcripts; no crash was logged. **On a Samsung Galaxy S9:** after updating from 0.14.8 with the app lock on, the PIN and the recordings were kept, also after a restart, and a wrong PIN was refused. A transcript saved as text and as subtitles was whole although Android had ended RecorderCtrl while the file page was open; the PIN was asked first. Saving the settings while they couldn't be read, with RecorderCtrl ended in the same way, left no new file, and an earlier file as it was. **App lock:** off and on again, each with a restart; Cancel and Back tapped while it was being saved; the PIN page with the phone on its side, in Dutch and German with large text, where digits already typed stayed; "Forgot PIN?" to the end, and a new recording after it. Turning on the fingerprint asked for the PIN first, and it stayed off after a wrong PIN and after Back, with a stand-in for the finger. **Looks:** the first page in Dutch, German and French, and the list and the settings in the light theme and with large and the largest text. **On an Android emulator:** the transcripts again, also over an earlier file; with the recording gone, 0.14.8 emptied that earlier file and said "Saved", and this version left it as it was and left no new file behind. The app lock again, with the emulator's made-up fingerprint reader: the finger opened the app, a finger nobody had saved didn't, and the switch stayed off after Cancel. **Not tried:** a real recording with the microphone, making a transcript, and a real finger.
