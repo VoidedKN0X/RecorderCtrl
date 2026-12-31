@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCut
@@ -130,6 +131,8 @@ private fun EditBody(r: com.vknxworks.recorderctrl.data.Recording) {
                     start = (v.start * dur).toLong().coerceIn(0, dur)
                     end = (v.endInclusive * dur).toLong().coerceIn(start, dur)
                 },
+                // The handles start at the edges of the screen: Android's Back swipe stays off them.
+                modifier = Modifier.systemGestureExclusion(),
                 enabled = !busy,
                 colors = SliderDefaults.colors(thumbColor = CtrlColors.Accent, activeTrackColor = CtrlColors.Accent, inactiveTrackColor = CtrlColors.Raised),
             )

@@ -11,6 +11,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 - **With the phone on its side, the menu of a transcript scrolls to its last line.**
 - With large text, titles get more lines instead of ending in dots.
 - **While you type in a question, the field stays in sight and the buttons come right after it.** Before, they were behind the keyboard, with large text and with the phone on its side.
+- **On the page "Trim or cut", the handles can be dragged from the edge of the screen.** Android took a swipe that started there for "Back" and the page closed.
 - While a list is open at the bottom of the screen, the letters of the status bar follow a change between light and dark.
 
 ## v0.14.9 (2026-12-27)
