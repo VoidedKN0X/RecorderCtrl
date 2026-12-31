@@ -1,5 +1,10 @@
 package com.vknxworks.recorderctrl.ui.components
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.vknxworks.recorderctrl.ui.theme.glass
 
 import com.vknxworks.recorderctrl.ui.theme.PulseColors
@@ -116,6 +121,7 @@ fun TabTitle(
     showProfile: Boolean = true,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    if (keyboardOnItsSide()) return
     Column(modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 16.dp, bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             CtrlWordmark("Recorder", Modifier.weight(1f))
@@ -133,6 +139,12 @@ fun TabTitle(
         Text(title, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = CtrlColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** The keyboard is open on a phone on its side: there is room for a page's title or for the search field under it, not for both. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun keyboardOnItsSide(): Boolean =
+    WindowInsets.isImeVisible && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() < 480.dp }
 
 /**
  * The profile picture; tapping it opens the You page with Settings, Backup and About (there is no

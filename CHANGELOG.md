@@ -8,6 +8,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ### Fixed
 - **With large text or the phone on its side, a question uses more of the screen and scrolls as a whole,** so that a long one can be read to its end. Buttons that don't fit beside each other stand under each other.
+- **With the phone on its side, what you type in the search field under "Recordings" stays in sight.** It stood behind the keyboard. The title makes room for it while the keyboard is open.
 - **With the phone on its side, the menu of a transcript scrolls to its last line.**
 - With large text, titles get more lines instead of ending in dots.
 - **While you type in a question, the field stays in sight and the buttons come right after it.** Before, they were behind the keyboard, with large text and with the phone on its side.
