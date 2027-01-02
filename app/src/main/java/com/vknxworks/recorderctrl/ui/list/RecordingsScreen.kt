@@ -272,7 +272,7 @@ private fun RecordingCard(
                 Text(
                     // Easter egg: a recording of exactly 4:20 or 13:37 gets a wink.
                     listOf(whenText(context, r.createdAt), if (!r.playable) null else formatDuration(r.durationMs) + if (r.durationMs / 1000 == 260L || r.durationMs / 1000 == 817L) " 😉" else "", sizeText(context, r.sizeBytes)).filterNotNull().joinToString(" · "),
-                    style = CtrlType.Data, color = CtrlColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = CtrlType.Data, color = CtrlColors.Muted, maxLines = com.vknxworks.recorderctrl.ui.components.textLines(1), overflow = TextOverflow.Ellipsis,
                 )
                 if (!r.playable) Text(stringResource(R.string.unplayable), style = MaterialTheme.typography.bodySmall, color = CtrlColors.Error)
             }

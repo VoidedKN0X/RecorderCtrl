@@ -27,8 +27,8 @@ android {
         minSdk = 35
         targetSdk = 36
         // Bump both to publish a new release (see CHANGELOG.md).
-        versionCode = 37
-        versionName = "0.14.10"
+        versionCode = 38
+        versionName = "0.14.11"
         // 64-bit ARM phones only (arm64-v8a), like every Ctrl app.
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
@@ -120,7 +120,8 @@ kotlin {
 // Google-free: no Google library may reach the APK, not even transitively. AndroidX's
 // concurrent-futures pulls Guava's one-interface listenablefuture jar, and profileinstaller
 // (baseline-profile installation, not needed for an offline app) pulls concurrent-futures.
-configurations.configureEach {
+// Lint needs Guava for itself.
+configurations.matching { !it.name.contains("Lint") }.configureEach {
     exclude(group = "com.google.guava")
     exclude(group = "androidx.profileinstaller", module = "profileinstaller")
 }
